@@ -44,6 +44,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.duoc.aquachileapp.model.PreChequeo
 import com.duoc.aquachileapp.model.Resultado
+import com.duoc.aquachileapp.model.textoEft
 import com.duoc.aquachileapp.ui.components.TarjetaPreChequeo
 import com.duoc.aquachileapp.ui.components.colorDe
 import com.duoc.aquachileapp.ui.theme.Morado
@@ -299,7 +300,7 @@ private fun GraficoReportes(
                     color = TextoOscuro
                 )
                 Text(
-                    text = "$total en total · $porcentaje% cumple",
+                    text = "$total en total · $porcentaje% favorable",
                     fontSize = 11.sp,
                     color = TextoSuave
                 )
@@ -375,7 +376,7 @@ private fun GraficoReportes(
                                     .background(colorDe(r))
                             )
                             Text(
-                                text = " ${r.texto}",
+                                text = " ${r.textoEft}",
                                 fontSize = 10.sp,
                                 color = TextoSuave
                             )

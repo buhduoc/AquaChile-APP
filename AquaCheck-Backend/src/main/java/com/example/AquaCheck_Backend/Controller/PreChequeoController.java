@@ -1,5 +1,7 @@
 package com.example.AquaCheck_Backend.Controller;
 
+import com.example.AquaCheck_Backend.Service.IdentidadService;
+
 
 import com.example.AquaCheck_Backend.Dto.PreChequeoRequestDTO;
 import com.example.AquaCheck_Backend.Model.PreChequeo;
@@ -19,22 +21,29 @@ import java.util.List;
 public class PreChequeoController {
 
     private final PreChequeoService service;
+    private final IdentidadService identidad;
 
-    public PreChequeoController(PreChequeoService service) {
+    public PreChequeoController(PreChequeoService service, IdentidadService identidad) {
         this.service = service;
+        this.identidad = identidad;
     }
 
     //GET todos los preChequeos
     @GetMapping()
     public List<PreChequeo> listarTodo(){
-        return service.listar();
+        return service.listar().stream()
+                .filter(registro -> identidad.puedeAcceder(
+                        registro.getCreadorUsuarioId()))
+                .toList();
 
     }
 
     //GET Buscar por ID
     @GetMapping("/{id}")
     public PreChequeo buscar(@PathVariable Long id){
-        return service.buscarPorId(id);
+        var registro = service.buscarPorId(id);
+        identidad.verificarAcceso(registro.getCreadorUsuarioId());
+        return registro;
     }
 
     //POST Registrar preChequeo
@@ -43,6 +52,10 @@ public class PreChequeoController {
     public ResponseEntity<PreChequeo> registrar(@Valid @RequestBody PreChequeoRequestDTO dto){
 
         PreChequeo preChequeo = convertirDto(dto);
+        var usuario = identidad.usuarioActual();
+        preChequeo.setCreadorUsuarioId(usuario.getId());
+        preChequeo.setCreadorNombre(usuario.getNombre());
+
         PreChequeo nuevo = service.crearPreChequeo(preChequeo);
 
         return ResponseEntity
@@ -53,6 +66,10 @@ public class PreChequeoController {
     //PUT actualizar preChequeo
     @PutMapping("/{id}")
     public ResponseEntity<PreChequeo> actualizar(@PathVariable Long id,@Valid @RequestBody PreChequeoRequestDTO dto){
+
+        identidad.verificarAcceso(
+                service.buscarPorId(id).getCreadorUsuarioId()
+        );
 
         PreChequeo preChequeo = convertirDto(dto);
         PreChequeo actualizado = service.actualizar(id,preChequeo);
@@ -76,6 +93,17 @@ public class PreChequeoController {
                 new PreChequeo();
 
         preChequeo.setUuid(dto.getUuid());
+        preChequeo.setProfundidadMetros(dto.getProfundidadMetros());
+        preChequeo.setBuzoPrincipalId(dto.getBuzoPrincipalId());
+        preChequeo.setBuzoEmergenciaId(dto.getBuzoEmergenciaId());
+        preChequeo.setBuzoHabilitado(dto.getBuzoHabilitado());
+        preChequeo.setEmergenciaDisponible(dto.getEmergenciaDisponible());
+        preChequeo.setAstVigente(dto.getAstVigente());
+        preChequeo.setEstadoPuerto(dto.getEstadoPuerto());
+        preChequeo.setUltimaInmersion(dto.getUltimaInmersion());
+        preChequeo.setHistorialVerificado(dto.getHistorialVerificado());
+        preChequeo.setResultadoEft(dto.getResultadoEft());
+        preChequeo.setFotosEquipamiento(dto.getFotosEquipamiento());
 
         preChequeo.setCentro(
                 dto.getCentro()

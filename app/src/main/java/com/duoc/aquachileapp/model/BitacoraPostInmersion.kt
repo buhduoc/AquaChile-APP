@@ -15,7 +15,11 @@ data class  BitacoraPostInmersion(
     // Datos de revisión
     val estadoRevision: String = "PENDIENTE",
     val responsableRevision: String? = null,
-    val fechaRevision: String? = null
+    val fechaRevision: String? = null,
+    val creadorUsuarioId: Long? = null,
+    val creadorNombre: String? = null,
+    val buzoId: Long? = null,
+    val fechaFinInmersion: String? = null
 
 ) {
 

@@ -16,7 +16,11 @@ data class BitacoraDto(
     val observaciones: String? = null,
     val estadoRevision: String? = null,
     val responsableRevision: String? = null,
-    val fechaRevision: String? = null
+    val fechaRevision: String? = null,
+    val creadorUsuarioId: Long? = null,
+    val creadorNombre: String? = null,
+    val buzoId: Long? = null,
+    val fechaFinInmersion: String? = null
 )
 
 fun BitacoraPostInmersion.toDto():
@@ -59,7 +63,9 @@ fun BitacoraPostInmersion.toDto():
             responsableRevision,
 
         fechaRevision =
-            fechaRevision
+            fechaRevision,
+        buzoId = buzoId,
+        fechaFinInmersion = fechaFinInmersion
     )
 }
 
@@ -106,6 +112,10 @@ fun BitacoraDto.toBitacora():
             responsableRevision,
 
         fechaRevision =
-            fechaRevision
+            fechaRevision,
+        creadorUsuarioId = creadorUsuarioId,
+        creadorNombre = creadorNombre,
+        buzoId = buzoId,
+        fechaFinInmersion = fechaFinInmersion
     )
 }

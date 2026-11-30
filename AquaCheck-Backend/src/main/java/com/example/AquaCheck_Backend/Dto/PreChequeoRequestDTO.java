@@ -13,6 +13,28 @@ public class PreChequeoRequestDTO {
 
     private String uuid;
 
+    private Integer profundidadMetros;
+    private Long buzoPrincipalId;
+    private Long buzoEmergenciaId;
+    private Boolean buzoHabilitado;
+    private Boolean emergenciaDisponible;
+    private Boolean astVigente;
+    private String estadoPuerto;
+    private String ultimaInmersion;
+    private Boolean historialVerificado;
+    private String resultadoEft;
+
+    private List<String> fotosEquipamiento;
+
+    public List<String> getFotosEquipamiento() {
+        return fotosEquipamiento;
+    }
+
+    public void setFotosEquipamiento(List<String> fotosEquipamiento) {
+        this.fotosEquipamiento = fotosEquipamiento;
+    }
+
+
     public String getUuid() { return uuid; }
 
     public void setUuid(String uuid) { this.uuid = uuid; }
@@ -237,5 +259,85 @@ public class PreChequeoRequestDTO {
 
     public void setPuntajeEscuelaCalbuco(Integer puntajeEscuelaCalbuco) {
         this.puntajeEscuelaCalbuco = puntajeEscuelaCalbuco;
+    }
+
+    public Integer getProfundidadMetros() {
+        return profundidadMetros;
+    }
+
+    public void setProfundidadMetros(Integer profundidadMetros) {
+        this.profundidadMetros = profundidadMetros;
+    }
+
+    public Long getBuzoPrincipalId() {
+        return buzoPrincipalId;
+    }
+
+    public void setBuzoPrincipalId(Long buzoPrincipalId) {
+        this.buzoPrincipalId = buzoPrincipalId;
+    }
+
+    public Long getBuzoEmergenciaId() {
+        return buzoEmergenciaId;
+    }
+
+    public void setBuzoEmergenciaId(Long buzoEmergenciaId) {
+        this.buzoEmergenciaId = buzoEmergenciaId;
+    }
+
+    public Boolean getBuzoHabilitado() {
+        return buzoHabilitado;
+    }
+
+    public void setBuzoHabilitado(Boolean buzoHabilitado) {
+        this.buzoHabilitado = buzoHabilitado;
+    }
+
+    public Boolean getEmergenciaDisponible() {
+        return emergenciaDisponible;
+    }
+
+    public void setEmergenciaDisponible(Boolean emergenciaDisponible) {
+        this.emergenciaDisponible = emergenciaDisponible;
+    }
+
+    public Boolean getAstVigente() {
+        return astVigente;
+    }
+
+    public void setAstVigente(Boolean astVigente) {
+        this.astVigente = astVigente;
+    }
+
+    public String getEstadoPuerto() {
+        return estadoPuerto;
+    }
+
+    public void setEstadoPuerto(String estadoPuerto) {
+        this.estadoPuerto = estadoPuerto;
+    }
+
+    public String getUltimaInmersion() {
+        return ultimaInmersion;
+    }
+
+    public void setUltimaInmersion(String ultimaInmersion) {
+        this.ultimaInmersion = ultimaInmersion;
+    }
+
+    public Boolean getHistorialVerificado() {
+        return historialVerificado;
+    }
+
+    public void setHistorialVerificado(Boolean historialVerificado) {
+        this.historialVerificado = historialVerificado;
+    }
+
+    public String getResultadoEft() {
+        return resultadoEft;
+    }
+
+    public void setResultadoEft(String resultadoEft) {
+        this.resultadoEft = resultadoEft;
     }
 }

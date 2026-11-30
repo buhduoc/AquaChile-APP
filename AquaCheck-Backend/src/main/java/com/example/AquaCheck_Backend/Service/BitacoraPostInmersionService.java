@@ -70,6 +70,8 @@ public class BitacoraPostInmersionService {
         bitacora.setPreChequeoId(datos.getPreChequeoId());
         bitacora.setCentro(datos.getCentro());
         bitacora.setBuzo(datos.getBuzo());
+        bitacora.setBuzoId(datos.getBuzoId());
+        bitacora.setFechaFinInmersion(datos.getFechaFinInmersion());
         bitacora.setFechaHora(datos.getFechaHora());
         bitacora.setTiempoFondoMin(datos.getTiempoFondoMin());
         bitacora.setProfundidadMaxM(datos.getProfundidadMaxM());
@@ -162,6 +164,35 @@ public class BitacoraPostInmersionService {
     private void validarBitacora(
             BitacoraPostInmersion bitacora
     ) {
+
+        if (bitacora.getBuzoId() != null &&
+                bitacora.getBuzoId() <= 0) {
+            throw new ResponseStatusException(
+                HttpStatus.BAD_REQUEST,
+                "Identificador de buzo invalido"
+            );
+        }
+
+        if (bitacora.getFechaFinInmersion() != null) {
+            try {
+                var fin = java.time.Instant.parse(
+                    bitacora.getFechaFinInmersion()
+                );
+
+                if (fin.isAfter(java.time.Instant.now())) {
+                    throw new ResponseStatusException(
+                        HttpStatus.BAD_REQUEST,
+                        "El termino de inmersion no puede ser futuro"
+                    );
+                }
+
+            } catch (java.time.format.DateTimeParseException e) {
+                throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST,
+                    "Fecha de termino invalida"
+                );
+            }
+        }
 
         if (bitacora.getTiempoFondoMin() != null
                 && bitacora.getTiempoFondoMin() < 0) {

@@ -15,11 +15,21 @@ public class BitacoraPostInmersion {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
+    // Identificacion del usuario creador
+    private Long creadorUsuarioId;
+
+    private String creadorNombre;
+
+
     private Long preChequeoId;
 
     private String centro;
 
     private String buzo;
+
+    private Long buzoId;
+
+    private String fechaFinInmersion;
 
     private String fechaHora;
 
@@ -201,5 +211,38 @@ public class BitacoraPostInmersion {
 
     public void setFechaRevision(String fechaRevision) {
         this.fechaRevision = fechaRevision;
+    }
+
+    public Long getCreadorUsuarioId() {
+        return creadorUsuarioId;
+    }
+
+    public void setCreadorUsuarioId(Long creadorUsuarioId) {
+        this.creadorUsuarioId = creadorUsuarioId;
+    }
+
+    public String getCreadorNombre() {
+        return creadorNombre;
+    }
+
+    public void setCreadorNombre(String creadorNombre) {
+        this.creadorNombre = creadorNombre;
+    }
+
+
+    public Long getBuzoId() {
+        return buzoId;
+    }
+
+    public void setBuzoId(Long buzoId) {
+        this.buzoId = buzoId;
+    }
+
+    public String getFechaFinInmersion() {
+        return fechaFinInmersion;
+    }
+
+    public void setFechaFinInmersion(String fechaFinInmersion) {
+        this.fechaFinInmersion = fechaFinInmersion;
     }
 }

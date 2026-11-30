@@ -1,6 +1,7 @@
 package com.duoc.aquachileapp.viewmodel
 
 import android.app.Application
+import com.duoc.aquachileapp.data.Remote.SesionSegura
 import android.util.Log
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
@@ -23,10 +24,16 @@ import com.duoc.aquachileapp.repository.EvidenciaEquipoRepository
 import com.duoc.aquachileapp.sync.SyncManager
 import com.duoc.aquachileapp.repository.PreChequeoRepository
 import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import com.duoc.aquachileapp.model.Usuario
 import kotlinx.coroutines.launch
 import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
 
+@OptIn(ExperimentalCoroutinesApi::class)
 class HistorialViewModel(application: Application) : AndroidViewModel(application) {
 
 
@@ -72,6 +79,19 @@ class HistorialViewModel(application: Application) : AndroidViewModel(applicatio
     var centro by mutableStateOf("")
     var buzo by mutableStateOf("")
 
+
+    private val usuarioHistorial =
+        MutableStateFlow<Usuario?>(SesionSegura.usuario)
+
+    fun cambiarUsuario(usuario: Usuario?) {
+        registros.clear()
+        estadosRoom.clear()
+        evidenciasServidor.clear()
+        evidenciasConsultadas = false
+        errorServidor = null
+        usuarioHistorial.value = usuario
+    }
+
     // INICIO
 
     init {
@@ -79,7 +99,13 @@ class HistorialViewModel(application: Application) : AndroidViewModel(applicatio
         // Observar Room continuamente
         viewModelScope.launch {
 
-            dao.obtenerTodos()
+            usuarioHistorial.flatMapLatest { usuario ->
+                when {
+                    usuario?.id == null -> flowOf(emptyList())
+                    usuario.esSupervisor -> dao.obtenerTodos()
+                    else -> dao.obtenerPorUsuario(usuario.id)
+                }
+            }
                 .collectLatest { entities ->
 
                     estadosRoom.clear()
@@ -107,6 +133,16 @@ class HistorialViewModel(application: Application) : AndroidViewModel(applicatio
     // GET - SPRING BOOT → ROOM → ANDROID
 
     fun cargarDesdeServidor() {
+        val sesionDescarga = SesionSegura.capturarSesion()
+            ?: return
+
+        val usuario = sesionDescarga.second
+        if (usuario.id == null) return
+
+        val repoSeguro = PreChequeoRepository(
+            com.duoc.aquachileapp.data.Remote.RetrofitClient
+                .apiConToken(sesionDescarga.first)
+        )
 
         viewModelScope.launch {
 
@@ -114,18 +150,50 @@ class HistorialViewModel(application: Application) : AndroidViewModel(applicatio
 
             try {
 
-                val preChequeosRemotos =
-                    repository.listar()
+                val preChequeosRemotos = repoSeguro.listar()
 
+                if (SesionSegura.token != sesionDescarga.first) {
+                    return@launch
+                }
 
                 preChequeosRemotos.forEach { dto ->
 
-                    val preChequeo =
-                        dto.toPreChequeo()
+                    if (SesionSegura.token != sesionDescarga.first) {
+                        return@launch
+                    }
 
+                    if (!usuario.esSupervisor &&
+                        dto.creadorUsuarioId != usuario.id) {
+                        return@forEach
+                    }
+
+                    val idRemoto = dto.id?.toLong()
+                        ?: return@forEach
+
+                    val uuidRemoto = dto.uuid
+                        ?: return@forEach
+
+                    val existente = dao.obtenerPorUuid(uuidRemoto)
+                        ?: dao.obtenerPorIdServidor(idRemoto)
+
+                    if (existente != null &&
+                        existente.estadoSincronizacion != "SINCRONIZADO") {
+                        return@forEach
+                    }
+
+                    if (existente != null &&
+                        existente.creadorUsuarioId != dto.creadorUsuarioId) {
+                        return@forEach
+                    }
 
                     dao.insertar(
-                        preChequeo.toEntity()
+                        dto.toPreChequeo().toEntity().copy(
+                            id = existente?.id ?: 0,
+                            uuid = uuidRemoto,
+                            idServidor = idRemoto,
+                            estadoSincronizacion = "SINCRONIZADO",
+                            ultimoErrorSincronizacion = null
+                        )
                     )
                 }
 
@@ -232,10 +300,20 @@ class HistorialViewModel(application: Application) : AndroidViewModel(applicatio
     // GUARDADO OFFLINE-FIRST: ANDROID -> ROOM
     // El envio al backend se implementara despues con WorkManager.
     fun agregar(preChequeo: PreChequeo) {
+        val propietario = SesionSegura.usuario
+
+        if (propietario?.id == null) {
+            errorServidor = "Debes iniciar sesion nuevamente"
+            return
+        }
         viewModelScope.launch {
             try {
                 val entidad = preChequeo
-                    .copy(id = 0)
+                    .copy(
+                        id = 0,
+                        creadorUsuarioId = propietario.id,
+                        creadorNombre = propietario.nombre
+                    )
                     .toEntity()
                     .copy(
                         estadoSincronizacion = "PENDIENTE",
@@ -274,65 +352,71 @@ class HistorialViewModel(application: Application) : AndroidViewModel(applicatio
 
     //ACTUALIZAR PRE_CHEQUEO
 
-    fun actualizar(
-        preChequeo: PreChequeo
-    ) {
+    fun actualizar(preChequeo: PreChequeo) {
+
+        val sesionEdicion = SesionSegura.capturarSesion()
+            ?: return
+
+        val usuario = sesionEdicion.second
+        if (usuario.id == null) return
 
         viewModelScope.launch {
+            try {
+                val entidad = dao.obtenerPorId(preChequeo.id)
+                    ?: return@launch
 
-            // Debe tener un ID real del servidor
-            if (preChequeo.id <= 0) {
+                if (!usuario.esSupervisor &&
+                    entidad.creadorUsuarioId != usuario.id) {
+                    errorServidor = "No tienes permiso para editar este registro"
+                    return@launch
+                }
 
-                Log.e(
-                    "API_PRECHEQUEO",
-                    "No se puede actualizar un PreChequeo sin ID válido"
+                val idRemoto = entidad.idServidor
+
+                if (idRemoto == null ||
+                    entidad.estadoSincronizacion != "SINCRONIZADO") {
+                    errorServidor = "Debes sincronizar antes de editar"
+                    return@launch
+                }
+
+                val repoSeguro = PreChequeoRepository(
+                    com.duoc.aquachileapp.data.Remote.RetrofitClient
+                        .apiConToken(sesionEdicion.first)
                 )
 
-                return@launch
-            }
+                val respuesta = repoSeguro.actualizar(
+                    idRemoto,
+                    preChequeo.toDto().copy(uuid = entidad.uuid)
+                )
 
-
-            try {
-
-                // =====================================
-                // 1. ACTUALIZAR EN SPRING BOOT
-                // =====================================
-
-                val respuesta =
-                    repository.actualizar(
-                        preChequeo.id.toLong(),
-                        preChequeo.toDto()
-                    )
-
-
-                // =====================================
-                // 2. ACTUALIZAR ROOM
-                // =====================================
-
-                val actualizado =
-                    respuesta.toPreChequeo()
-
+                if (SesionSegura.token != sesionEdicion.first) {
+                    return@launch
+                }
 
                 dao.insertar(
-                    actualizado.toEntity()
+                    respuesta.toPreChequeo().toEntity().copy(
+                        id = entidad.id,
+                        uuid = entidad.uuid,
+                        idServidor = idRemoto,
+                        creadorUsuarioId = entidad.creadorUsuarioId,
+                        creadorNombre = entidad.creadorNombre,
+                        evidenciasEquiposJson = entidad.evidenciasEquiposJson,
+                        estadoSincronizacion = "SINCRONIZADO",
+                        ultimoErrorSincronizacion = null
+                    )
                 )
 
+                errorServidor = null
 
-                Log.d(
-                    "API_PRECHEQUEO",
-                    "PreChequeo actualizado correctamente. ID: ${respuesta.id}"
-                )
-
-
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
-
-                Log.e(
-                    "API_PRECHEQUEO",
-                    "Error al actualizar PreChequeo: ${e.message}"
-                )
+                errorServidor = "No se pudo actualizar el pre-chequeo"
+                Log.e("API_PRECHEQUEO", "Error actualizando", e)
             }
         }
     }
+
 
     //ELIMINAR PRE_CHEQUEO
 
@@ -393,10 +477,35 @@ class HistorialViewModel(application: Application) : AndroidViewModel(applicatio
 
             try {
 
-                val respuesta =
-                    evidenciaRepository.listarPorFaena(
-                        preChequeoId.toString()
-                    )
+                val sesionEvidencias = SesionSegura.capturarSesion()
+                    ?: return@launch
+
+                val usuario = sesionEvidencias.second
+                if (usuario.id == null) return@launch
+
+                val entidad = dao.obtenerPorId(preChequeoId)
+                    ?: return@launch
+
+                if (!usuario.esSupervisor &&
+                    entidad.creadorUsuarioId != usuario.id) {
+                    return@launch
+                }
+
+                val idRemoto = entidad.idServidor
+                    ?: return@launch
+
+                val repoSeguro = EvidenciaEquipoRepository(
+                    com.duoc.aquachileapp.data.Remote.RetrofitClient
+                        .apiConToken(sesionEvidencias.first)
+                )
+
+                val respuesta = repoSeguro.listarPorFaena(
+                    idRemoto.toString()
+                )
+
+                if (SesionSegura.token != sesionEvidencias.first) {
+                    return@launch
+                }
 
                 evidenciasServidor.addAll(
                     respuesta.map {

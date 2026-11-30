@@ -11,7 +11,8 @@ data class Usuario(
     val alturaCm: Double = 172.0,
     val examenPreocupacionalVigente: Boolean = true,
     val testEsfuerzoVigente: Boolean = false,
-    val puntajeEscuelaCalbuco: Int = 85
+    val puntajeEscuelaCalbuco: Int = 85,
+    val id: Long? = null
 ) {
     val esSupervisor: Boolean
         get() = rol.equals("Supervisor", ignoreCase = true)

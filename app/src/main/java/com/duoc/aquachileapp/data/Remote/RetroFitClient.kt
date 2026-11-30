@@ -16,4 +16,29 @@ object RetrofitClient {
     }.build()
     val api: ApiService by lazy { Retrofit.Builder().baseUrl(BASE_URL).client(cliente).addConverterFactory(GsonConverterFactory.create()).build().create(ApiService::class.java) }
     fun foto(valor: Any?): Any? = if (valor is String && valor.startsWith("/api/fotos/")) BASE_URL.trimEnd('/') + valor else valor
+
+    fun apiConToken(token: String): ApiService {
+        val clienteFijo = OkHttpClient.Builder()
+            .addInterceptor { chain ->
+                val req = chain.request()
+                val base = BASE_URL.toHttpUrl()
+
+                val builder = req.newBuilder()
+
+                if (req.url.host == base.host &&
+                    req.url.port == base.port &&
+                    req.url.scheme == base.scheme) {
+                    builder.header("Authorization", "Bearer $token")
+                }
+
+                chain.proceed(builder.build())
+            }.build()
+
+        return Retrofit.Builder()
+            .baseUrl(BASE_URL)
+            .client(clienteFijo)
+            .addConverterFactory(GsonConverterFactory.create())
+            .build()
+            .create(ApiService::class.java)
+    }
 }

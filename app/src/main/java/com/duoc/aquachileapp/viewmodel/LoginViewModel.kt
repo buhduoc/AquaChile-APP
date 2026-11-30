@@ -55,7 +55,7 @@ class LoginViewModel : ViewModel() {
                 val perfil = RetrofitClient.api.login(LoginRequest(u, p))
                 error = null
                 contrasena = ""
-                val u = Usuario(nombre = perfil.nombre, rol = perfil.rol, rut = perfil.rut, correo = perfil.correo, telefono = perfil.telefono)
+                val u = Usuario(nombre = perfil.nombre, rol = perfil.rol, rut = perfil.rut, correo = perfil.correo, telefono = perfil.telefono, id = requireNotNull(perfil.id))
                 com.duoc.aquachileapp.data.Remote.SesionSegura.guardar(requireNotNull(perfil.token), u)
                 onSuccess(u)
             } catch (e: kotlinx.coroutines.CancellationException) { throw e

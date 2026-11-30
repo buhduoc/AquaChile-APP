@@ -25,4 +25,9 @@ object SyncManager {
         WorkManager.getInstance(context.applicationContext)
             .enqueueUniqueWork(TRABAJO_UNICO, ExistingWorkPolicy.APPEND_OR_REPLACE, solicitud)
     }
+
+    fun cancelar(context: Context) {
+        WorkManager.getInstance(context.applicationContext)
+            .cancelUniqueWork(TRABAJO_UNICO)
+    }
 }

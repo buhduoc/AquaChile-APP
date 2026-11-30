@@ -1,6 +1,13 @@
 package com.duoc.aquachileapp.ui.screens
 
 import android.content.Context
+import android.content.Intent
+import android.content.ClipData
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import com.duoc.aquachileapp.util.GeneradorPdf
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import android.content.ActivityNotFoundException
@@ -160,6 +167,61 @@ fun DetalleScreen(
 ) {
     val context = LocalContext.current
     val preChequeo = vm.buscar(id)
+
+    val scopePdf = rememberCoroutineScope()
+
+    var generandoPdf by remember {
+        mutableStateOf(false)
+    }
+
+    var archivoPdf by remember {
+        mutableStateOf<File?>(null)
+    }
+
+    val guardarPdfLauncher =
+        rememberLauncherForActivityResult(
+            ActivityResultContracts.CreateDocument("application/pdf")
+        ) { destino ->
+
+            val archivo = archivoPdf
+
+            if (destino != null && archivo != null) {
+
+                scopePdf.launch {
+
+                    try {
+
+                        withContext(Dispatchers.IO) {
+
+                            val salida = context.contentResolver
+                                .openOutputStream(destino)
+                                ?: error("No se pudo abrir el destino")
+
+                            salida.use { stream ->
+                                archivo.inputStream().use {
+                                    it.copyTo(stream)
+                                }
+                            }
+                        }
+
+                        Toast.makeText(
+                            context,
+                            "PDF guardado correctamente",
+                            Toast.LENGTH_LONG
+                        ).show()
+
+                    } catch (e: Exception) {
+
+                        Toast.makeText(
+                            context,
+                            "Error al guardar PDF: ${e.message}",
+                            Toast.LENGTH_LONG
+                        ).show()
+                    }
+                }
+            }
+        }
+
     var mostrarDialogoEliminar by remember { mutableStateOf(false) }
     var mostrarModalValidacion by remember { mutableStateOf(false) }
 
@@ -387,6 +449,128 @@ fun DetalleScreen(
             }
 
             Text("Evaluación preventiva: no constituye autorización definitiva de zarpe.", modifier = Modifier.padding(12.dp), color = Color(0xFF475569))
+
+            SeccionBlanca("Informe PDF") {
+
+                Text(
+                    "Genera un informe preventivo del registro.",
+                    fontSize = 13.sp,
+                    color = TextoSuave
+                )
+
+                Text(
+                    "Disponible sin conexion para datos locales.",
+                    fontSize = 12.sp,
+                    color = TextoSuave
+                )
+
+                fun exportarPdf(compartir: Boolean) {
+
+                    val registro = preChequeo
+                    val estado = vm.estadoPorId(id)
+                    val evidencias = evidenciasMostrar.toList()
+
+                    generandoPdf = true
+
+                    scopePdf.launch {
+
+                        try {
+
+                            val archivo = withContext(Dispatchers.IO) {
+
+                                GeneradorPdf.generar(
+                                    context,
+                                    registro,
+                                    estado,
+                                    evidencias
+                                )
+                            }
+
+                            archivoPdf = archivo
+
+                            if (compartir) {
+
+                                val uri = FileProvider.getUriForFile(
+                                    context,
+                                    "${context.packageName}.fileprovider",
+                                    archivo
+                                )
+
+                                val intent = Intent(
+                                    Intent.ACTION_SEND
+                                ).apply {
+
+                                    type = "application/pdf"
+
+                                    putExtra(
+                                        Intent.EXTRA_STREAM,
+                                        uri
+                                    )
+
+                                    clipData = ClipData.newRawUri(
+                                        "Informe AquaCheck",
+                                        uri
+                                    )
+
+                                    addFlags(
+                                        Intent.FLAG_GRANT_READ_URI_PERMISSION
+                                    )
+                                }
+
+                                context.startActivity(
+                                    Intent.createChooser(
+                                        intent,
+                                        "Compartir informe PDF"
+                                    )
+                                )
+
+                            } else {
+
+                                guardarPdfLauncher.launch(
+                                    archivo.name
+                                )
+                            }
+
+                        } catch (e: Exception) {
+
+                            Toast.makeText(
+                                context,
+                                "Error al generar PDF: ${e.message}",
+                                Toast.LENGTH_LONG
+                            ).show()
+
+                        } finally {
+
+                            generandoPdf = false
+                        }
+                    }
+                }
+
+                Button(
+                    onClick = { exportarPdf(false) },
+                    enabled = !generandoPdf,
+                    modifier = Modifier.fillMaxWidth(),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = Morado
+                    )
+                ) {
+                    Text(
+                        if (generandoPdf)
+                            "Generando informe..."
+                        else
+                            "Descargar PDF"
+                    )
+                }
+
+                OutlinedButton(
+                    onClick = { exportarPdf(true) },
+                    enabled = !generandoPdf,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text("Compartir PDF")
+                }
+            }
+
             // ---- Checklist ----
             SeccionBlanca("Checklist") {
                 preChequeo.items.forEachIndexed { indice, item ->

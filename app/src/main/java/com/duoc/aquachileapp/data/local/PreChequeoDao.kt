@@ -98,4 +98,28 @@ interface PreChequeoDao {
 
     @Query("DELETE FROM pre_chequeos WHERE id = :id")
     suspend fun eliminarPorId(id: Int)
+
+    @Query("""
+        SELECT * FROM pre_chequeos
+        WHERE creadorUsuarioId = :usuarioId
+        ORDER BY id DESC
+    """)
+    fun obtenerPorUsuario(usuarioId: Long): Flow<List<PreChequeoEntity>>
+
+    @Query("""
+        SELECT * FROM pre_chequeos
+        WHERE creadorUsuarioId = :usuarioId
+        AND estadoSincronizacion IN ('PENDIENTE', 'ERROR', 'SINCRONIZANDO')
+        ORDER BY id ASC
+    """)
+    suspend fun obtenerPendientesPorUsuario(
+        usuarioId: Long
+    ): List<PreChequeoEntity>
+
+    @Query("""
+        SELECT COUNT(*) FROM pre_chequeos
+        WHERE creadorUsuarioId = :usuarioId
+        AND estadoSincronizacion IN ('PENDIENTE', 'ERROR', 'SINCRONIZANDO')
+    """)
+    fun contarPendientesPorUsuario(usuarioId: Long): Flow<Int>
 }
