@@ -57,7 +57,19 @@ data class PreChequeoEntity(
     val ultimoErrorSincronizacion: String? = null,
 
     @ColumnInfo(defaultValue = "'[]'")
-    val evidenciasEquiposJson: String = "[]"
+    val evidenciasEquiposJson: String = "[]",
+    val creadorUsuarioId: Long? = null,
+    val creadorNombre: String? = null,
+    val profundidadMetros: Int? = null,
+    val buzoPrincipalId: Long? = null,
+    val buzoEmergenciaId: Long? = null,
+    val buzoHabilitado: Boolean? = null,
+    val emergenciaDisponible: Boolean? = null,
+    val astVigente: Boolean? = null,
+    val estadoPuerto: String? = null,
+    val ultimaInmersion: String? = null,
+    val historialVerificado: Boolean? = null,
+    val resultadoEft: String? = null
 )
 
 class Converters {
@@ -120,7 +132,19 @@ fun PreChequeoEntity.toDomain(): PreChequeo {
             puntajeEscuelaCalbuco,
         evidenciasEquipos = Gson().fromJson<List<EvidenciaEquipo>>(
             evidenciasEquiposJson, object : TypeToken<List<EvidenciaEquipo>>() {}.type
-        ).orEmpty().ifEmpty { EVIDENCIAS_OBLIGATORIAS_ZARPE }
+        ).orEmpty().ifEmpty { EVIDENCIAS_OBLIGATORIAS_ZARPE },
+        creadorUsuarioId = creadorUsuarioId,
+        creadorNombre = creadorNombre,
+        profundidadMetros = profundidadMetros,
+        buzoPrincipalId = buzoPrincipalId,
+        buzoEmergenciaId = buzoEmergenciaId,
+        buzoHabilitado = buzoHabilitado,
+        emergenciaDisponible = emergenciaDisponible,
+        astVigente = astVigente,
+        estadoPuerto = estadoPuerto,
+        ultimaInmersion = ultimaInmersion,
+        historialVerificado = historialVerificado,
+        resultadoEft = resultadoEft
     )
 }
 
@@ -148,6 +172,18 @@ fun PreChequeo.toEntity(): PreChequeoEntity {
         testEsfuerzoVigente = testEsfuerzoVigente,
         puntajeEscuelaCalbuco =
             puntajeEscuelaCalbuco,
-        evidenciasEquiposJson = Gson().toJson(evidenciasEquipos)
+        evidenciasEquiposJson = Gson().toJson(evidenciasEquipos),
+        creadorUsuarioId = creadorUsuarioId,
+        creadorNombre = creadorNombre,
+        profundidadMetros = profundidadMetros,
+        buzoPrincipalId = buzoPrincipalId,
+        buzoEmergenciaId = buzoEmergenciaId,
+        buzoHabilitado = buzoHabilitado,
+        emergenciaDisponible = emergenciaDisponible,
+        astVigente = astVigente,
+        estadoPuerto = estadoPuerto,
+        ultimaInmersion = ultimaInmersion,
+        historialVerificado = historialVerificado,
+        resultadoEft = resultadoEft
     )
 }

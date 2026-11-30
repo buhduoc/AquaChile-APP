@@ -5,6 +5,10 @@ import retrofit2.http.*
 
 //esto corresponde a GET http://localhost:8080/api/usuarios
 interface ApiService {
+
+    @GET("api/buzos")
+    suspend fun listarBuzos(): List<BuzoResumenDto>
+
     @POST("api/auth/login")
     suspend fun login(@Body datos: LoginRequest): UsuarioDto
 

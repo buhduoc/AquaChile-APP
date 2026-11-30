@@ -2,11 +2,11 @@ package com.duoc.aquachileapp.repository
 
 import com.duoc.aquachileapp.data.Remote.EvidenciaEquipoDto
 import com.duoc.aquachileapp.data.Remote.RetrofitClient
+import com.duoc.aquachileapp.data.Remote.ApiService
 
-class EvidenciaEquipoRepository {
-
-    private val api =
-        RetrofitClient.api
+class EvidenciaEquipoRepository(
+    private val api: ApiService = RetrofitClient.api
+) {
 
 
     // GET todas

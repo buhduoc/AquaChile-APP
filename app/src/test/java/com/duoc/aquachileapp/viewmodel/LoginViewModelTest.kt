@@ -48,7 +48,7 @@ class LoginViewModelTest {
         vm.iniciarSesion { resultado=it }; assertTrue(vm.cargando)
         vm.iniciarSesion { fail("Peticion duplicada") }
         advanceUntilIdle()
-        assertEquals(Usuario(perfil.nombre,perfil.rol,perfil.rut,perfil.correo,perfil.telefono),resultado)
+        assertEquals(Usuario(perfil.nombre,perfil.rol,perfil.rut,perfil.correo,perfil.telefono,id=perfil.id),resultado)
         assertNull(vm.error); assertEquals("",vm.contrasena); assertFalse(vm.cargando)
         coVerify(exactly=1) { api.login(LoginRequest("buzo"," clave ")) }
         verify(exactly=1) { SesionSegura.guardar("token-prueba",any()) }

@@ -35,6 +35,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.duoc.aquachileapp.model.Resultado
+import com.duoc.aquachileapp.model.textoEft
 import com.duoc.aquachileapp.ui.components.TarjetaPreChequeo
 import com.duoc.aquachileapp.viewmodel.HistorialViewModel
 
@@ -110,7 +111,7 @@ fun HistorialScreen(
                     colors = colorChip(),
                     selected = filtro == resultado,
                     onClick = { filtro = if (filtro == resultado) null else resultado },
-                    label = { Text(resultado.texto) }
+                    label = { Text(resultado.textoEft) }
                 )
             }
         }

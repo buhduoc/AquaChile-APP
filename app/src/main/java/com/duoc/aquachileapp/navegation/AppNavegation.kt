@@ -107,7 +107,7 @@ fun AppNavigation(
                     Spacer(modifier = Modifier.height(12.dp))
 
                     AppSection.entries.filter { item ->
-                        if (item == AppSection.APROBACIONES) {
+                        if (item == AppSection.APROBACIONES || item == AppSection.BITACORA) {
                             vm.usuario?.esSupervisor == true
                         } else {
                             true
@@ -156,7 +156,7 @@ fun AppNavigation(
                                         }
 
                                         AppSection.BITACORA -> {
-                                            navController.navigate("bitacora")
+                                            if (vm.usuario?.esSupervisor == true) navController.navigate("bitacora")
                                         }
 
                                         AppSection.HISTORIAL -> {
@@ -173,6 +173,9 @@ fun AppNavigation(
 
                                         AppSection.SESION -> {
                                             vm.cerrarSesion()
+                                            historial.cambiarUsuario(null)
+                                            bitacora.registrosBitacora.clear()
+                                            com.duoc.aquachileapp.sync.SyncManager.cancelar(contextoSesion)
                                             nuevo.limpiar()
                                             navController.navigate("login") {
                                                 popUpTo("home") {
@@ -369,6 +372,18 @@ fun AppNavigation(
                 }
 
                 composable("bitacora") {
+
+                    if (vm.usuario?.esSupervisor != true) {
+                        LaunchedEffect(Unit) {
+                            navController.navigate("home") {
+                                popUpTo("bitacora") {
+                                    inclusive = true
+                                }
+                            }
+                        }
+                        return@composable
+                    }
+
 
                     LaunchedEffect(Unit) {
                         bitacora.cargarDesdeServidor()
@@ -573,6 +588,7 @@ fun AppNavigation(
                         },
                         onLoginExitoso = { usuario ->
                             vm.iniciarSesion(usuario)
+                            historial.cambiarUsuario(usuario)
                             com.duoc.aquachileapp.sync.SyncManager.programar(contextoSesion)
                             navController.navigate("home") {
                                 popUpTo("login") {

@@ -10,6 +10,10 @@ public class BitacoraRequestDTO {
 
     private String buzo;
 
+    private Long buzoId;
+
+    private String fechaFinInmersion;
+
     private String fechaHora;
 
     private Integer tiempoFondoMin;
@@ -143,4 +147,20 @@ public class BitacoraRequestDTO {
     }
 
 
+
+    public Long getBuzoId() {
+        return buzoId;
+    }
+
+    public void setBuzoId(Long buzoId) {
+        this.buzoId = buzoId;
+    }
+
+    public String getFechaFinInmersion() {
+        return fechaFinInmersion;
+    }
+
+    public void setFechaFinInmersion(String fechaFinInmersion) {
+        this.fechaFinInmersion = fechaFinInmersion;
+    }
 }

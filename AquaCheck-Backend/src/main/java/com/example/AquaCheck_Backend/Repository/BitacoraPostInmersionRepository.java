@@ -5,4 +5,8 @@ import org.springframework.data.jpa.repository.JpaRepository;
 
 public interface BitacoraPostInmersionRepository extends JpaRepository<BitacoraPostInmersion, Long> {
 
+
+    java.util.List<BitacoraPostInmersion> findByBuzoId(Long buzoId);
+
+    java.util.List<BitacoraPostInmersion> findByBuzoIdIsNull();
 }

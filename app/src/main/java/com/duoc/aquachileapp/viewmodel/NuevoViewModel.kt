@@ -8,6 +8,9 @@ import androidx.compose.runtime.toMutableStateList
 import androidx.lifecycle.ViewModel
 import com.duoc.aquachileapp.R
 import com.duoc.aquachileapp.domain.Reglas
+import com.duoc.aquachileapp.domain.ReglasEft
+import com.duoc.aquachileapp.domain.DatosFaenaEft
+import com.duoc.aquachileapp.domain.EstadoPuerto
 import com.duoc.aquachileapp.model.CHECKLIST
 import com.duoc.aquachileapp.model.Estado
 import com.duoc.aquachileapp.model.EvidenciaEquipo
@@ -19,6 +22,206 @@ import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
 
 class NuevoViewModel : ViewModel() {
+
+    var catalogoVerificado by mutableStateOf(false)
+        private set
+
+    fun actualizarDisponibilidadEft() {
+
+        val principal = buzosRegistrados.firstOrNull {
+            it.id.toString() == buzoPrincipalId
+        }
+
+        val emergencia = buzosRegistrados.firstOrNull {
+            it.id.toString() == buzoEmergenciaId
+        }
+
+        buzoHabilitado =
+            catalogoVerificado && principal?.habilitado == true
+
+        historialVerificado =
+            catalogoVerificado &&
+            principal?.historialVerificado == true &&
+            principal.disponibilidad == "DISPONIBLE"
+
+        ultimaInmersion = runCatching {
+            java.time.Instant.parse(
+                principal?.ultimaInmersion.orEmpty()
+            ).atZone(
+                java.time.ZoneId.of("America/Santiago")
+            ).format(formatoEft)
+        }.getOrDefault("")
+
+        emergenciaDisponible =
+            catalogoVerificado &&
+            emergencia?.habilitado == true &&
+            emergencia.disponibilidad == "DISPONIBLE" &&
+            emergencia.id.toString() != buzoPrincipalId
+    }
+
+
+    val buzosRegistrados = mutableStateListOf<
+        com.duoc.aquachileapp.data.Remote.BuzoResumenDto>()
+
+    var cargandoBuzos by mutableStateOf(false)
+        private set
+
+    var errorBuzos by mutableStateOf<String?>(null)
+        private set
+
+    suspend fun cargarBuzos(context: android.content.Context) {
+        catalogoVerificado = false
+        buzosRegistrados.clear()
+        actualizarDisponibilidadEft()
+        cargandoBuzos = true
+        errorBuzos = null
+
+        val sesion = com.duoc.aquachileapp.data.Remote
+            .SesionSegura.capturarSesion()
+
+        try {
+            val usuarioId = sesion?.second?.id
+
+            if (sesion == null || usuarioId == null) {
+                errorBuzos = "Inicia sesion nuevamente"
+                return
+            }
+
+            val preferencias = context.getSharedPreferences(
+                "catalogo_buzos_eft",
+                android.content.Context.MODE_PRIVATE
+            )
+
+            val clave = "buzos_$usuarioId"
+            val gson = com.google.gson.Gson()
+
+            val tipo = object : com.google.gson.reflect.TypeToken<
+                List<com.duoc.aquachileapp.data.Remote.BuzoResumenDto>
+            >() {}.type
+
+            val cache = runCatching {
+                gson.fromJson<
+                    List<com.duoc.aquachileapp.data.Remote.BuzoResumenDto>
+                >(preferencias.getString(clave, "[]"), tipo)
+            }.getOrNull().orEmpty()
+
+            buzosRegistrados.addAll(cache)
+
+            try {
+                val api = com.duoc.aquachileapp.data.Remote
+                    .RetrofitClient.apiConToken(sesion.first)
+
+                val lista = api.listarBuzos()
+
+                if (com.duoc.aquachileapp.data.Remote
+                        .SesionSegura.token != sesion.first) return
+
+                buzosRegistrados.clear()
+                buzosRegistrados.addAll(lista)
+                catalogoVerificado = true
+                actualizarDisponibilidadEft()
+
+                preferencias.edit()
+                    .putString(clave, gson.toJson(lista))
+                    .apply()
+
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (e: Exception) {
+
+                if (com.duoc.aquachileapp.data.Remote
+                        .SesionSegura.token != sesion.first) return
+
+                errorBuzos = if (cache.isNotEmpty()) {
+                    "Catalogo local: disponibilidad sin verificar"
+                } else {
+                    "Conectate para descargar el catalogo de buzos"
+                }
+            }
+
+        } finally {
+            cargandoBuzos = false
+        }
+    }
+
+
+
+    fun seleccionarPrincipal(
+        seleccionado: com.duoc.aquachileapp.data.Remote.BuzoResumenDto
+    ) {
+        if (buzoPrincipalId != seleccionado.id.toString()) {
+            buzoPrincipalId = seleccionado.id.toString()
+            buzo = seleccionado.nombre
+            buzoHabilitado = seleccionado.habilitado
+            buzoEmergenciaId = ""
+            emergenciaDisponible = false
+            historialVerificado = false
+            ultimaInmersion = ""
+            astVigente = false
+            examenPreocupacionalVigente = false
+            testEsfuerzoVigente = false
+            puntajeEscuelaCalbuco = ""
+            actualizarDisponibilidadEft()
+        }
+    }
+
+    fun seleccionarEmergencia(
+        seleccionado: com.duoc.aquachileapp.data.Remote.BuzoResumenDto
+    ) {
+        if (seleccionado.id.toString() != buzoPrincipalId) {
+            buzoEmergenciaId = seleccionado.id.toString()
+            actualizarDisponibilidadEft()
+        }
+    }
+
+
+    var profundidadMetros by mutableStateOf("")
+    var buzoPrincipalId by mutableStateOf("")
+    var buzoEmergenciaId by mutableStateOf("")
+    var buzoHabilitado by mutableStateOf(false)
+    var emergenciaDisponible by mutableStateOf(false)
+    var astVigente by mutableStateOf(false)
+    var estadoPuerto by mutableStateOf(EstadoPuerto.DESCONOCIDO)
+    var ultimaInmersion by mutableStateOf("")
+    var historialVerificado by mutableStateOf(false)
+
+    private val formatoEft =
+        DateTimeFormatter.ofPattern("dd-MM-uuuu HH:mm")
+            .withResolverStyle(
+                java.time.format.ResolverStyle.STRICT
+            )
+
+    val datosFaenaEft: DatosFaenaEft
+        get() = DatosFaenaEft(
+            profundidadMetros = profundidadMetros.toIntOrNull(),
+            buzoPrincipalId = buzoPrincipalId.toLongOrNull()
+                ?.takeIf { it > 0 },
+            buzoEmergenciaId = buzoEmergenciaId.toLongOrNull()
+                ?.takeIf { it > 0 },
+            buzoHabilitado = buzoHabilitado,
+            emergenciaDisponible = emergenciaDisponible,
+            astVigente = astVigente,
+            documentoMedicoVigente = examenPreocupacionalVigente,
+            puntajeEscuela = puntajeEscuelaCalbuco.toIntOrNull(),
+            estadoPuerto = estadoPuerto,
+            tieneFotoEquipamiento = evidenciasEquipos.any {
+                !it.uriFotoActual.isNullOrBlank()
+            },
+            ultimaInmersion = runCatching {
+                LocalDateTime.parse(ultimaInmersion, formatoEft)
+            }.getOrNull(),
+            historialVerificado = historialVerificado &&
+                (ultimaInmersion.isBlank() || runCatching {
+                    LocalDateTime.parse(ultimaInmersion, formatoEft)
+                }.isSuccess)
+        )
+
+    val evaluacionEft
+        get() = ReglasEft.evaluar(datosFaenaEft)
+
+    val bloqueadoEft: Boolean
+        get() = evaluacionEft.bloqueado || validacion.estaBloqueado
+
 
     var centro by mutableStateOf("")
     var buzo by mutableStateOf("")
@@ -94,6 +297,10 @@ class NuevoViewModel : ViewModel() {
     fun prepararDatos(usuario: Usuario?) {
         if (centro.isBlank()) centro = "Centro Puerto Montt"
         if (usuario == null) return
+
+        if (!usuario.esSupervisor) {
+            buzoPrincipalId = usuario.id?.toString().orEmpty()
+        }
 
         edad = usuario.edad.toString()
         pesoKg = usuario.pesoKg.toString()
@@ -196,6 +403,19 @@ class NuevoViewModel : ViewModel() {
         idEnEdicion = preChequeo.id
         fechaEnEdicion = preChequeo.fecha
 
+        profundidadMetros = preChequeo.profundidadMetros?.toString().orEmpty()
+        buzoPrincipalId = preChequeo.buzoPrincipalId?.toString().orEmpty()
+        buzoEmergenciaId = preChequeo.buzoEmergenciaId?.toString().orEmpty()
+        buzoHabilitado = false
+        emergenciaDisponible = false
+        astVigente = preChequeo.astVigente == true
+        estadoPuerto = runCatching {
+            EstadoPuerto.valueOf(preChequeo.estadoPuerto.orEmpty())
+        }.getOrDefault(EstadoPuerto.DESCONOCIDO)
+        ultimaInmersion = ""
+        catalogoVerificado = false
+        historialVerificado = false
+
 
         centro = preChequeo.centro
         buzo = preChequeo.buzo
@@ -269,7 +489,9 @@ class NuevoViewModel : ViewModel() {
         error = null
     }
 
-    fun crear(): PreChequeo? {
+    fun crear(soloLocal: Boolean = false): PreChequeo? {
+
+        actualizarDisponibilidadEft()
         val sis = sistolica.toIntOrNull()
         val dia = diastolica.toIntOrNull()
         val sat = saturacion.toIntOrNull()
@@ -278,6 +500,14 @@ class NuevoViewModel : ViewModel() {
         }
 
         error = when {
+            edad.toIntOrNull()?.let { it >= 18 } != true ||
+                pesoKg.toDoubleOrNull()?.let { it.isFinite() && it >= 30 } != true ||
+                alturaCm.toDoubleOrNull()?.let { it.isFinite() && it >= 100 } != true ->
+                "Completa correctamente los datos del perfil"
+
+            evaluacionEft.bloqueado && !soloLocal ->
+                evaluacionEft.bloqueos.joinToString(" | ")
+
             centro.isBlank() || buzo.isBlank() || supervisor.isBlank() ->
                 "Completa el centro, el buzo y el supervisor"
             items.any { it.estado == Estado.PENDIENTE } ->
@@ -288,7 +518,7 @@ class NuevoViewModel : ViewModel() {
                 "Completa presión y saturación"
             sat !in 50..100 || sis !in 70..250 || dia !in 40..150 ->
                 "Valores de salud fuera de rango"
-            validacion.estaBloqueado ->
+            validacion.estaBloqueado && !soloLocal ->
                 "Aprobación bloqueada por requisitos de perfil o equipos: ${validacion.motivosBloqueo.firstOrNull()}"
             else -> null
         }
@@ -328,11 +558,40 @@ class NuevoViewModel : ViewModel() {
             examenPreocupacionalVigente = examenPreocupacionalVigente,
             testEsfuerzoVigente = testEsfuerzoVigente,
             puntajeEscuelaCalbuco = puntajeNum,
-            evidenciasEquipos = evidenciasEquipos.toList()
+            evidenciasEquipos = evidenciasEquipos.toList(),
+            profundidadMetros = profundidadMetros.toIntOrNull(),
+            buzoPrincipalId = buzoPrincipalId.toLongOrNull(),
+            buzoEmergenciaId = buzoEmergenciaId.toLongOrNull(),
+            buzoHabilitado = buzoHabilitado,
+            emergenciaDisponible = emergenciaDisponible,
+            astVigente = astVigente,
+            estadoPuerto = estadoPuerto.name,
+            ultimaInmersion = ultimaInmersion,
+            historialVerificado = historialVerificado,
+            resultadoEft = when {
+                (soloLocal || bloqueadoEft) -> "BLOQUEADO"
+                evaluacionEft.advertencias.isNotEmpty() ||
+                    validacion.advertencias.isNotEmpty() ||
+                    hayObservacion -> "OBSERVADO"
+                else -> "APROBADO PARA REVISION"
+            }
         )
     }
 
     fun limpiar() {
+
+        catalogoVerificado = false
+        buzosRegistrados.clear()
+
+        profundidadMetros = ""
+        buzoPrincipalId = ""
+        buzoEmergenciaId = ""
+        buzoHabilitado = false
+        emergenciaDisponible = false
+        astVigente = false
+        estadoPuerto = EstadoPuerto.DESCONOCIDO
+        ultimaInmersion = ""
+        historialVerificado = false
 
         idEnEdicion = null
         fechaEnEdicion = null

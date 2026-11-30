@@ -18,8 +18,14 @@ public class PreChequeoService {
 
     private final PreChequeoRepository repository;
 
-    public PreChequeoService(PreChequeoRepository repository) {
+        private final ValidacionEftService validacionEft;
+
+    public PreChequeoService(
+        PreChequeoRepository repository,
+        ValidacionEftService validacionEft
+    ) {
         this.repository = repository;
+        this.validacionEft = validacionEft;
     }
 
 
@@ -61,14 +67,17 @@ public class PreChequeoService {
         final String uuidFinal = uuid;
         var existente = repository.findByUuid(uuidFinal);
         if (existente.isPresent()) {
-            return existente.get();
+            return verificarPropietarioUuid(existente.get(), preChequeo);
         }
         validarPreChequeo(preChequeo);
         try {
             return repository.saveAndFlush(preChequeo);
         } catch (DataIntegrityViolationException e) {
             // Si dos peticiones llegaron a la vez, la restricción UNIQUE protege MySQL.
-            return repository.findByUuid(uuidFinal).orElseThrow(() -> e);
+            return verificarPropietarioUuid(
+                    repository.findByUuid(uuidFinal).orElseThrow(() -> e),
+                    preChequeo
+            );
         }
     }
 
@@ -82,6 +91,24 @@ public class PreChequeoService {
                 buscarPorId(id);
 
         preChequeo.setCentro(datos.getCentro());
+        preChequeo.setProfundidadMetros(datos.getProfundidadMetros());
+        preChequeo.setBuzoPrincipalId(datos.getBuzoPrincipalId());
+        preChequeo.setBuzoEmergenciaId(datos.getBuzoEmergenciaId());
+        preChequeo.setBuzoHabilitado(datos.getBuzoHabilitado());
+        preChequeo.setEmergenciaDisponible(datos.getEmergenciaDisponible());
+        preChequeo.setAstVigente(datos.getAstVigente());
+        preChequeo.setEstadoPuerto(datos.getEstadoPuerto());
+        preChequeo.setUltimaInmersion(datos.getUltimaInmersion());
+        preChequeo.setHistorialVerificado(datos.getHistorialVerificado());
+        preChequeo.setResultadoEft(datos.getResultadoEft());
+
+        if (datos.getFotosEquipamiento() != null &&
+            !datos.getFotosEquipamiento().isEmpty()) {
+
+            preChequeo.getFotosEquipamiento().clear();
+            preChequeo.getFotosEquipamiento()
+                .addAll(datos.getFotosEquipamiento());
+        }
         preChequeo.setFecha(datos.getFecha());
         preChequeo.setBuzo(datos.getBuzo());
         preChequeo.setSupervisor(datos.getSupervisor());
@@ -452,6 +479,20 @@ public class PreChequeoService {
         // RESULTADO FINAL
         // =====================================================
 
+        validacionEft.validar(
+            preChequeo,
+            motivosBloqueo,
+            advertencias
+        );
+
+        preChequeo.setResultadoEft(
+            !motivosBloqueo.isEmpty()
+                ? "BLOQUEADO"
+                : !advertencias.isEmpty()
+                    ? "OBSERVADO"
+                    : "APROBADO PARA REVISION"
+        );
+
         if (!motivosBloqueo.isEmpty()) {
 
             throw new ResponseStatusException(
@@ -478,5 +519,22 @@ public class PreChequeoService {
                     System.out::println
             );
         }
+    }
+
+    private PreChequeo verificarPropietarioUuid(
+            PreChequeo existente,
+            PreChequeo recibido
+    ) {
+        if (existente.getCreadorUsuarioId() == null
+                || !existente.getCreadorUsuarioId()
+                    .equals(recibido.getCreadorUsuarioId())) {
+
+            throw new ResponseStatusException(
+                    HttpStatus.FORBIDDEN,
+                    "El UUID pertenece a otro registro"
+            );
+        }
+
+        return existente;
     }
 }

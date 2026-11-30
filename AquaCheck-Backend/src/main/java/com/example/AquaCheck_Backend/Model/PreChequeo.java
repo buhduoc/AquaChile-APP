@@ -14,8 +14,45 @@ public class PreChequeo {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
+    // Identificacion del usuario creador
+    private Long creadorUsuarioId;
+
+    private String creadorNombre;
+
+
     @Column(name = "uuid", unique = true, length = 36)
     private String uuid;
+
+    private Integer profundidadMetros;
+    private Long buzoPrincipalId;
+    private Long buzoEmergenciaId;
+    private Boolean buzoHabilitado;
+    private Boolean emergenciaDisponible;
+    private Boolean astVigente;
+    private String estadoPuerto;
+    private String ultimaInmersion;
+    private Boolean historialVerificado;
+    private String resultadoEft;
+
+    @ElementCollection
+    @CollectionTable(
+        name = "pre_chequeo_fotos_equipamiento",
+        joinColumns = @JoinColumn(name = "pre_chequeo_id")
+    )
+    @Column(name = "foto")
+    private List<String> fotosEquipamiento =
+        new java.util.ArrayList<>();
+
+    public List<String> getFotosEquipamiento() {
+        return fotosEquipamiento;
+    }
+
+    public void setFotosEquipamiento(List<String> fotosEquipamiento) {
+        this.fotosEquipamiento = fotosEquipamiento == null
+            ? new java.util.ArrayList<>()
+            : new java.util.ArrayList<>(fotosEquipamiento);
+    }
+
 
 
     @NotBlank(message = "El centro es Obligatorio")
@@ -272,5 +309,102 @@ public class PreChequeo {
 
     public void setPuntajeEscuelaCalbuco(Integer puntajeEscuelaCalbuco) {
         this.puntajeEscuelaCalbuco = puntajeEscuelaCalbuco;
+    }
+
+    public Long getCreadorUsuarioId() {
+        return creadorUsuarioId;
+    }
+
+    public void setCreadorUsuarioId(Long creadorUsuarioId) {
+        this.creadorUsuarioId = creadorUsuarioId;
+    }
+
+    public String getCreadorNombre() {
+        return creadorNombre;
+    }
+
+    public void setCreadorNombre(String creadorNombre) {
+        this.creadorNombre = creadorNombre;
+    }
+
+
+    public Integer getProfundidadMetros() {
+        return profundidadMetros;
+    }
+
+    public void setProfundidadMetros(Integer profundidadMetros) {
+        this.profundidadMetros = profundidadMetros;
+    }
+
+    public Long getBuzoPrincipalId() {
+        return buzoPrincipalId;
+    }
+
+    public void setBuzoPrincipalId(Long buzoPrincipalId) {
+        this.buzoPrincipalId = buzoPrincipalId;
+    }
+
+    public Long getBuzoEmergenciaId() {
+        return buzoEmergenciaId;
+    }
+
+    public void setBuzoEmergenciaId(Long buzoEmergenciaId) {
+        this.buzoEmergenciaId = buzoEmergenciaId;
+    }
+
+    public Boolean getBuzoHabilitado() {
+        return buzoHabilitado;
+    }
+
+    public void setBuzoHabilitado(Boolean buzoHabilitado) {
+        this.buzoHabilitado = buzoHabilitado;
+    }
+
+    public Boolean getEmergenciaDisponible() {
+        return emergenciaDisponible;
+    }
+
+    public void setEmergenciaDisponible(Boolean emergenciaDisponible) {
+        this.emergenciaDisponible = emergenciaDisponible;
+    }
+
+    public Boolean getAstVigente() {
+        return astVigente;
+    }
+
+    public void setAstVigente(Boolean astVigente) {
+        this.astVigente = astVigente;
+    }
+
+    public String getEstadoPuerto() {
+        return estadoPuerto;
+    }
+
+    public void setEstadoPuerto(String estadoPuerto) {
+        this.estadoPuerto = estadoPuerto;
+    }
+
+    public String getUltimaInmersion() {
+        return ultimaInmersion;
+    }
+
+    public void setUltimaInmersion(String ultimaInmersion) {
+        this.ultimaInmersion = ultimaInmersion;
+    }
+
+    public Boolean getHistorialVerificado() {
+        return historialVerificado;
+    }
+
+    public void setHistorialVerificado(Boolean historialVerificado) {
+        this.historialVerificado = historialVerificado;
+    }
+
+    public String getResultadoEft() {
+        return resultadoEft;
+    }
+
+    public void setResultadoEft(String resultadoEft) {
+        this.resultadoEft = resultadoEft;
     }
 }

@@ -1,6 +1,7 @@
 package com.duoc.aquachileapp.ui.screens
 
 import android.content.Context
+import com.duoc.aquachileapp.domain.EstadoPuerto
 import android.net.Uri
 import android.provider.OpenableColumns
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -43,6 +44,11 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.foundation.layout.Box
+import com.duoc.aquachileapp.data.Remote.BuzoResumenDto
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.rememberCoroutineScope
 import kotlinx.coroutines.launch
@@ -115,6 +121,10 @@ fun PreChequeoScreen(
     var uriFotoTomada by rememberSaveable { mutableStateOf<Uri?>(null) }
     var itemParaFotoIndex by rememberSaveable { mutableStateOf<Int?>(null) }
     var equipoTargetId by rememberSaveable { mutableStateOf<String?>(null) }
+
+    LaunchedEffect(usuario?.id, sinInternet) {
+        vm.cargarBuzos(context)
+    }
 
     LaunchedEffect(Unit) {
         // Solo cargar datos del usuario
@@ -220,7 +230,7 @@ fun PreChequeoScreen(
                 },
                 sobreMorado = true
             )
-            Campo(vm.buzo, { vm.buzo = it }, "Buzo", sobreMorado = true)
+            Text("Buzo: ${vm.buzo.ifBlank { "Sin seleccionar" }}", color = Color.White)
             Campo(vm.supervisor, { vm.supervisor = it }, "Supervisor", sobreMorado = true)
         }
 
@@ -237,6 +247,243 @@ fun PreChequeoScreen(
         ) {
 
             // ---- Acreditaciones de Perfil del Buzo ----
+
+            Card(
+                colors = CardDefaults.cardColors(
+                    containerColor = Color(0xFFF9FAFB)
+                ),
+                shape = RoundedCornerShape(16.dp),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Column(
+                    modifier = Modifier.padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Text(
+                        "Requisitos de faena EFT",
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold
+                    )
+
+                    Text(
+                        "Datos simulados para evaluacion academica",
+                        style = MaterialTheme.typography.bodySmall
+                    )
+
+                    Campo(
+                        vm.profundidadMetros,
+                        { vm.profundidadMetros = it },
+                        "Profundidad (1 a 40 metros)",
+                        numero = true
+                    )
+
+                    Text(
+                        "Rango: ${vm.evaluacionEft.rangoProfundidad ?: "Sin definir"}"
+                    )
+
+                    if (usuario?.esSupervisor == true) {
+                        SelectorBuzoEft(
+                            etiqueta = "Buzo principal",
+                            seleccionado = vm.buzoPrincipalId,
+                            opciones = vm.buzosRegistrados,
+                            alSeleccionar = vm::seleccionarPrincipal
+                        )
+                    } else {
+                        Text(
+                            "Buzo principal: ${usuario?.nombre.orEmpty()}",
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
+
+                    SelectorBuzoEft(
+                        etiqueta = "Buzo de emergencia",
+                        seleccionado = vm.buzoEmergenciaId,
+                        opciones = vm.buzosRegistrados.filter {
+                            it.id.toString() != vm.buzoPrincipalId
+                        },
+                        alSeleccionar = vm::seleccionarEmergencia
+                    )
+
+                    if (vm.cargandoBuzos) {
+                        Text("Cargando buzos registrados...")
+                    }
+
+                    vm.errorBuzos?.let {
+                        Text(
+                            it,
+                            color = Color(0xFFD97706)
+                        )
+
+                        OutlinedButton(
+                            onClick = {
+                                scope.launch {
+                                    vm.cargarBuzos(context)
+                                }
+                            }
+                        ) {
+                            Text("Reintentar")
+                        }
+                    }
+
+                    Text(
+    if (!vm.catalogoVerificado)
+        "Habilitacion: sin verificar"
+    else if (vm.buzoHabilitado)
+        "Cuenta del buzo habilitada"
+    else
+        "Cuenta del buzo no habilitada",
+    color = if (vm.catalogoVerificado && vm.buzoHabilitado)
+        Color(0xFF047857)
+    else
+        Color(0xFFDC2626),
+    fontWeight = FontWeight.Bold
+)
+
+                    Text(
+    if (!vm.catalogoVerificado)
+        "Emergencia: disponibilidad sin verificar"
+    else if (vm.emergenciaDisponible)
+        "Buzo de emergencia disponible"
+    else
+        "Buzo de emergencia no disponible",
+    color = if (vm.catalogoVerificado && vm.emergenciaDisponible)
+        Color(0xFF047857)
+    else
+        Color(0xFFDC2626),
+    fontWeight = FontWeight.Bold
+)
+
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Checkbox(
+                            checked = vm.astVigente,
+                            onCheckedChange = { vm.astVigente = it }
+                        )
+                        Text("Documento AST vigente")
+                    }
+
+                    Text(
+                        "Estado simulado del puerto",
+                        fontWeight = FontWeight.Bold
+                    )
+
+                    Row(
+                        modifier = Modifier.horizontalScroll(
+                            rememberScrollState()
+                        ),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        EstadoPuerto.entries.forEach { estado ->
+                            OutlinedButton(
+                                onClick = { vm.estadoPuerto = estado },
+                                colors = ButtonDefaults.outlinedButtonColors(
+                                    containerColor =
+                                        if (vm.estadoPuerto == estado)
+                                            Color(0xFFDCE5F0)
+                                        else Color.Transparent
+                                )
+                            ) {
+                                Text(estado.name)
+                            }
+                        }
+                    }
+
+                    Text(
+                        "Descanso obligatorio de 24 horas",
+                        fontWeight = FontWeight.Bold
+                    )
+
+                    Text(
+    "Ultima inmersion: " +
+        vm.ultimaInmersion.ifBlank { "Sin registro verificado" }
+)
+
+                    Text(
+    if (vm.catalogoVerificado && vm.historialVerificado)
+        "Historial consultado en el servidor"
+    else
+        "Historial sin verificar",
+    color = if (vm.catalogoVerificado && vm.historialVerificado)
+        Color(0xFF047857)
+    else
+        Color(0xFFD97706),
+    fontWeight = FontWeight.Bold
+)
+
+OutlinedButton(
+    onClick = {
+        scope.launch {
+            vm.cargarBuzos(context)
+        }
+    },
+    enabled = !vm.cargandoBuzos && !sinInternet
+) {
+    Text("Actualizar disponibilidad")
+}
+
+                    Text(
+                        "Disponibilidad calculada desde las bitacoras registradas.",
+                        style = MaterialTheme.typography.bodySmall
+                    )
+
+                    vm.evaluacionEft.proximaDisponibilidad?.let {
+                        Text(
+                            "Proxima disponibilidad: " +
+                                it.format(
+                                    java.time.format.DateTimeFormatter
+                                        .ofPattern("dd-MM-yyyy HH:mm")
+                                ),
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
+
+                    val evaluacion = vm.evaluacionEft
+
+                    if (sinInternet) {
+                        Text(
+                            "Modo offline: solo guardado local. Pendiente de verificacion.",
+                            color = Color(0xFFB45309),
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
+
+                    Text(
+                        "Resultado preventivo: " +
+                            when {
+                                sinInternet || vm.bloqueadoEft -> "BLOQUEADO"
+                                evaluacion.advertencias.isNotEmpty() ||
+                                    vm.validacion.advertencias.isNotEmpty() ->
+                                    "OBSERVADO"
+                                else -> "APROBADO PARA REVISION"
+                            },
+                        color = if (vm.bloqueadoEft)
+                            Color(0xFFDC2626)
+                        else Color(0xFF047857),
+                        fontWeight = FontWeight.Bold
+                    )
+
+                    evaluacion.bloqueos.forEach { motivo ->
+                        Text(
+                            "- $motivo",
+                            color = Color(0xFFDC2626),
+                            style = MaterialTheme.typography.bodySmall
+                        )
+                    }
+
+                    evaluacion.advertencias.forEach { aviso ->
+                        Text(
+                            "- $aviso",
+                            color = Color(0xFFB45309),
+                            style = MaterialTheme.typography.bodySmall
+                        )
+                    }
+
+                    Text(
+                        "Evaluacion local: no autoriza una inmersion.",
+                        style = MaterialTheme.typography.bodySmall
+                    )
+                }
+            }
+
             val valRes = vm.validacion
 
             Card(
@@ -444,7 +691,7 @@ fun PreChequeoScreen(
                         }
                     }
 
-                    if (valRes.estaBloqueado) {
+                    if (vm.bloqueadoEft) {
                         Surface(
                             color = Color(0xFFFEE2E2),
                             shape = RoundedCornerShape(10.dp),
@@ -705,12 +952,12 @@ fun PreChequeoScreen(
 
             Button(
                 onClick = {
-                    val preChequeo = vm.crear()
+                    val preChequeo = vm.crear(soloLocal = sinInternet && vm.idEnEdicion == null)
                     if (preChequeo != null) {
                         onGuardar(preChequeo)
                     }
                 },
-                enabled = !valRes.estaBloqueado,
+                enabled = !vm.bloqueadoEft || (sinInternet && vm.idEnEdicion == null),
                 colors = ButtonDefaults.buttonColors(
                     containerColor = if (valRes.estaBloqueado) Color(0xFFDC2626) else if (sinInternet) Color(0xFF64748B) else Morado,
                     disabledContainerColor = Color(0xFFFCA5A5),
@@ -725,7 +972,12 @@ fun PreChequeoScreen(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.Center
                 ) {
-                    if (valRes.estaBloqueado) {
+                    if (sinInternet && vm.idEnEdicion == null) {
+                        Text(
+                            "Guardar registro pendiente",
+                            fontWeight = FontWeight.Bold
+                        )
+                    } else if (vm.bloqueadoEft) {
                         Icon(Icons.Default.Lock, contentDescription = null, modifier = Modifier.size(20.dp))
                         Spacer(Modifier.width(8.dp))
                         Text("Guardado Bloqueado por Seguridad", fontWeight = FontWeight.Bold)
@@ -744,5 +996,58 @@ fun PreChequeoScreen(
             }
         }
     }
+    }
+}
+
+
+@Composable
+private fun SelectorBuzoEft(
+    etiqueta: String,
+    seleccionado: String,
+    opciones: List<BuzoResumenDto>,
+    alSeleccionar: (BuzoResumenDto) -> Unit
+) {
+    var expandido by remember { mutableStateOf(false) }
+
+    val nombre = opciones.firstOrNull {
+        it.id.toString() == seleccionado
+    }?.nombre
+
+    Column {
+        Text(
+            etiqueta,
+            fontWeight = FontWeight.SemiBold
+        )
+
+        Box {
+            OutlinedButton(
+                onClick = { expandido = true },
+                modifier = Modifier.fillMaxWidth(),
+                enabled = opciones.isNotEmpty()
+            ) {
+                Text(
+                    nombre ?: "Seleccionar buzo",
+                    modifier = Modifier.weight(1f)
+                )
+                Text("▼")
+            }
+
+            DropdownMenu(
+                expanded = expandido,
+                onDismissRequest = { expandido = false }
+            ) {
+                opciones.forEach { buzo ->
+                    DropdownMenuItem(
+                        text = {
+                            Text(buzo.nombre)
+                        },
+                        onClick = {
+                            alSeleccionar(buzo)
+                            expandido = false
+                        }
+                    )
+                }
+            }
+        }
     }
 }

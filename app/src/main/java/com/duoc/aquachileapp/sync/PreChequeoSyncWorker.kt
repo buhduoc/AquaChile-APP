@@ -1,6 +1,8 @@
 package com.duoc.aquachileapp.sync
 
 import android.content.Context
+import com.duoc.aquachileapp.data.Remote.SesionSegura
+import com.duoc.aquachileapp.data.Remote.ApiService
 import android.util.Log
 import androidx.work.CoroutineWorker
 import androidx.work.WorkerParameters
@@ -27,7 +29,7 @@ class PreChequeoSyncWorker(
     workerParams: WorkerParameters
 ) : CoroutineWorker(appContext, workerParams) {
 
-    private suspend fun subirFoto(valor: String): String {
+    private suspend fun subirFoto(valor: String, api: ApiService): String {
         if (valor.matches(Regex("/api/fotos/[a-f0-9]{64}\\.(jpg|png)"))) return valor
         val datos = withContext(Dispatchers.IO) {
             val uri = Uri.parse(valor)
@@ -53,36 +55,56 @@ class PreChequeoSyncWorker(
         val tipo = if (png) "image/png" else "image/jpeg"
         val nombre = if (png) "foto.png" else "foto.jpg"
         val parte = MultipartBody.Part.createFormData("archivo", nombre, datos.toRequestBody(tipo.toMediaType()))
-        val ruta = RetrofitClient.api.subirFoto(parte)["url"]
+        val ruta = api.subirFoto(parte)["url"]
         require(ruta != null && ruta.matches(Regex("/api/fotos/[a-f0-9]{64}\\.(jpg|png)"))) { "Ruta de foto inválida" }
         return ruta
     }
 
     override suspend fun doWork(): Result {
         com.duoc.aquachileapp.data.Remote.SesionSegura.iniciar(applicationContext)
-        if (com.duoc.aquachileapp.data.Remote.SesionSegura.token == null) return Result.success()
+        val sesionInicial = SesionSegura.capturarSesion()
+            ?: return Result.success()
+
+        val usuarioId = sesionInicial.second.id
+            ?: return Result.success()
+
+        val apiFija = RetrofitClient.apiConToken(sesionInicial.first)
         val dao = AppDatabase.obtenerInstancia(applicationContext).preChequeoDao()
-        val repository = PreChequeoRepository()
+        val repository = PreChequeoRepository(apiFija)
         var hayErroresTemporales = false
 
-        for (registro in dao.obtenerPendientes()) {
+        for (registro in dao.obtenerPendientesPorUsuario(usuarioId)) {
             if (isStopped) return Result.retry()
+            if (SesionSegura.token != sesionInicial.first) {
+                return Result.success()
+            }
 
             try {
                 dao.actualizarEstado(registro.id, EstadoSincronizacion.SINCRONIZANDO)
                 val dominio = registro.toDomain()
+
+
                 val cache = mutableMapOf<String, String>()
-                suspend fun foto(uri: String): String = cache[uri] ?: subirFoto(uri).also { cache[uri] = it }
+                suspend fun foto(uri: String): String = cache[uri] ?: subirFoto(uri, apiFija).also { cache[uri] = it }
                 val items = dominio.items.map { item -> item.copy(fotos = item.fotos.map { foto(it) }) }
                 val fotos = (dominio.fotos.map { foto(it) } + items.flatMap { it.fotos }).distinct()
                 val evidencias = dominio.evidenciasEquipos.filter { !it.uriFotoActual.isNullOrBlank() }.map { e ->
                     e.copy(uriFotoActual = foto(requireNotNull(e.uriFotoActual)))
                 }
-                val dto = dominio.copy(items = items, fotos = fotos).toDto().copy(id = null, uuid = registro.uuid)
+                val dto = dominio.copy(
+                    items = items,
+                    fotos = fotos
+                ).toDto().copy(
+                    id = null,
+                    uuid = registro.uuid,
+                    fotosEquipamiento = evidencias.mapNotNull {
+                        it.uriFotoActual
+                    }
+                )
                 val respuesta = repository.crear(dto)
                 val idRemoto = respuesta.id
                     ?: throw IOException("El servidor no devolvió el ID del prechequeo")
-                val repoEvidencias = EvidenciaEquipoRepository()
+                val repoEvidencias = EvidenciaEquipoRepository(apiFija)
                 val existentes = repoEvidencias.listarPorFaena(idRemoto.toString())
                 for (e in evidencias) {
                     val dato = e.toDto(idRemoto.toString(), dominio.supervisor).copy(id = null)
@@ -90,6 +112,26 @@ class PreChequeoSyncWorker(
                     if (anterior == null) repoEvidencias.crear(dato)
                     else repoEvidencias.actualizar(anterior, dato)
                 }
+                val resultadoServidor = respuesta.resultadoEft
+
+                require(
+                    resultadoServidor == "APROBADO PARA REVISION" ||
+                    resultadoServidor == "OBSERVADO" ||
+                    resultadoServidor == "BLOQUEADO"
+                ) {
+                    "Servidor sin resultado EFT valido"
+                }
+
+                dao.insertar(
+                    registro.copy(
+                        resultadoEft = resultadoServidor,
+                        buzoHabilitado = respuesta.buzoHabilitado,
+                        emergenciaDisponible = respuesta.emergenciaDisponible,
+                        historialVerificado = respuesta.historialVerificado,
+                        ultimaInmersion = respuesta.ultimaInmersion
+                    )
+                )
+
                 dao.marcarSincronizado(registro.id, idRemoto)
                 Log.d("OFFLINE_SYNC", "Sincronizado UUID=${registro.uuid}, servidor=$idRemoto")
             } catch (e: CancellationException) {

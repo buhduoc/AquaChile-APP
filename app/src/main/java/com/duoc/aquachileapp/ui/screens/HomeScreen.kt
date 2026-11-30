@@ -24,6 +24,7 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavHostController
 import com.duoc.aquachileapp.model.Resultado
+import com.duoc.aquachileapp.model.textoEft
 import com.duoc.aquachileapp.ui.components.TarjetaPreChequeo
 import com.duoc.aquachileapp.ui.theme.Morado
 import com.duoc.aquachileapp.ui.components.recordarSinInternet
@@ -386,7 +387,7 @@ private fun Contador(
                 modifier = Modifier.align(Alignment.End)
             )
             Text(
-                text = resultado.texto,
+                text = resultado.textoEft,
                 color = Color.White,
                 fontSize = 17.sp,
                 fontWeight = FontWeight.Medium

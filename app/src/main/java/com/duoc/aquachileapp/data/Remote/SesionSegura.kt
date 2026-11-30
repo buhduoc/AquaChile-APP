@@ -102,4 +102,9 @@ object SesionSegura {
         cipher.init(Cipher.DECRYPT_MODE, obtenerClave(), GCMParameterSpec(128, iv))
         return String(cipher.doFinal(cifrado), Charsets.UTF_8)
     }
+
+    fun capturarSesion(): Pair<String, Usuario>? {
+        val actual = sesion ?: return null
+        return actual.token to actual.usuario
+    }
 }

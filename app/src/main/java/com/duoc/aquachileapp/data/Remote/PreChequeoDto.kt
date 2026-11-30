@@ -36,7 +36,20 @@ data class PreChequeoDto(
     val examenPreocupacionalVigente: Boolean,
     val testEsfuerzoVigente: Boolean,
     val puntajeEscuelaCalbuco: Int,
-    val uuid: String? = null
+    val uuid: String? = null,
+    val creadorUsuarioId: Long? = null,
+    val creadorNombre: String? = null,
+    val profundidadMetros: Int? = null,
+    val buzoPrincipalId: Long? = null,
+    val buzoEmergenciaId: Long? = null,
+    val buzoHabilitado: Boolean? = null,
+    val emergenciaDisponible: Boolean? = null,
+    val astVigente: Boolean? = null,
+    val estadoPuerto: String? = null,
+    val ultimaInmersion: String? = null,
+    val historialVerificado: Boolean? = null,
+    val resultadoEft: String? = null,
+    val fotosEquipamiento: List<String>? = null
 )
 
 fun PreChequeoDto.toPreChequeo(): PreChequeo {
@@ -82,7 +95,19 @@ fun PreChequeoDto.toPreChequeo(): PreChequeo {
             testEsfuerzoVigente,
 
         puntajeEscuelaCalbuco =
-            puntajeEscuelaCalbuco
+            puntajeEscuelaCalbuco,
+        creadorUsuarioId = creadorUsuarioId,
+        creadorNombre = creadorNombre,
+        profundidadMetros = profundidadMetros,
+        buzoPrincipalId = buzoPrincipalId,
+        buzoEmergenciaId = buzoEmergenciaId,
+        buzoHabilitado = buzoHabilitado,
+        emergenciaDisponible = emergenciaDisponible,
+        astVigente = astVigente,
+        estadoPuerto = estadoPuerto,
+        ultimaInmersion = ultimaInmersion,
+        historialVerificado = historialVerificado,
+        resultadoEft = resultadoEft
     )
 }
 
@@ -131,7 +156,17 @@ fun PreChequeo.toDto(): PreChequeoDto {
             testEsfuerzoVigente,
 
         puntajeEscuelaCalbuco =
-            puntajeEscuelaCalbuco
+            puntajeEscuelaCalbuco,
+        profundidadMetros = profundidadMetros,
+        buzoPrincipalId = buzoPrincipalId,
+        buzoEmergenciaId = buzoEmergenciaId,
+        buzoHabilitado = buzoHabilitado,
+        emergenciaDisponible = emergenciaDisponible,
+        astVigente = astVigente,
+        estadoPuerto = estadoPuerto,
+        ultimaInmersion = ultimaInmersion,
+        historialVerificado = historialVerificado,
+        resultadoEft = resultadoEft
     )
 }
 

@@ -33,6 +33,17 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.foundation.layout.Box
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.launch
+import com.duoc.aquachileapp.data.Remote.SesionSegura
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -52,6 +63,20 @@ fun BitacoraScreen(
     nombreBuzo: String? = null,
     nombreSupervisor: String? = null
 ) {
+    val esSupervisor = SesionSegura.usuario?.rol
+        ?.equals("Supervisor", ignoreCase = true) == true
+
+    LaunchedEffect(Unit) {
+        vm.cargarCatalogoBuzos()
+    }
+
+    var selectorAbierto by remember {
+        mutableStateOf(false)
+    }
+
+    val scrollBitacora = rememberScrollState()
+    val scopeBitacora = rememberCoroutineScope()
+
     val vDescNum = vm.velDescensoStr.toDoubleOrNull() ?: 0.0
     val vAscNum = vm.velAscensoStr.toDoubleOrNull() ?: 0.0
 
@@ -63,7 +88,7 @@ fun BitacoraScreen(
         modifier = Modifier
             .fillMaxSize()
             .background(FondoBarra)
-            .verticalScroll(rememberScrollState())
+            .verticalScroll(scrollBitacora)
     ) {
 
         // Header
@@ -101,7 +126,10 @@ fun BitacoraScreen(
         ) {
 
             Text(
-                text = "Registrar Nueva Telemetría Post-Inmersión",
+                text = if (vm.idEnEdicion != null)
+                    "Editar Telemetria Post-Inmersion"
+                else
+                    "Registrar Nueva Telemetria Post-Inmersion",
                 style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.Bold,
                 color = Color(0xFF1F2937)
@@ -112,11 +140,65 @@ fun BitacoraScreen(
                 alSeleccionar = { vm.centro = it }
             )
 
+            Text(
+                "Buzo a cargo",
+                fontWeight = FontWeight.Bold
+            )
+
+            Box {
+                OutlinedButton(
+                    onClick = { selectorAbierto = true },
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text(
+                        vm.buzo.ifBlank {
+                            "Seleccionar buzo"
+                        }
+                    )
+                    Spacer(Modifier.weight(1f))
+                    Text("▼")
+                }
+
+                DropdownMenu(
+                    expanded = selectorAbierto,
+                    onDismissRequest = {
+                        selectorAbierto = false
+                    }
+                ) {
+                    vm.catalogoBuzos.forEach { buzo ->
+                        DropdownMenuItem(
+                            text = { Text(buzo.nombre) },
+                            onClick = {
+                                vm.seleccionarBuzo(buzo)
+                                selectorAbierto = false
+                            }
+                        )
+                    }
+                }
+            }
+
+            vm.errorCatalogo?.let {
+                Text(it, color = Color(0xFFD97706))
+
+                OutlinedButton(
+                    onClick = { vm.cargarCatalogoBuzos() }
+                ) {
+                    Text("Reintentar")
+                }
+            }
+
             Campo(
-                valor = vm.buzo.ifBlank { nombreBuzo ?: "" },
-                alCambiar = { vm.buzo = it },
-                etiqueta = "Buzo A Cargo",
-                modifier = Modifier.fillMaxWidth()
+                valor = vm.fechaFinInmersion,
+                alCambiar = {
+                    vm.fechaFinInmersion = it
+                },
+                etiqueta = "Termino: dd-MM-yyyy HH:mm"
+            )
+
+            Text(
+                "Desde esta fecha se calculan las 24 horas de descanso.",
+                fontSize = 12.sp,
+                color = Color(0xFF64748B)
             )
 
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -228,35 +310,73 @@ fun BitacoraScreen(
                 onClick = {
                     vm.registrar(nombreBuzo = nombreBuzo)
                 },
+
+                enabled = !vm.guardadoOcupado,
+
                 colors = ButtonDefaults.buttonColors(
-                    containerColor = if (hayAlertaEnVivo) Color(0xFFDC2626) else Morado,
-                    contentColor = Color.White
+
+                    containerColor =
+                        if (hayAlertaEnVivo)
+                            Color(0xFFDC2626)
+                        else
+                            Morado,
+
+                    contentColor = Color.White,
+
+                    disabledContainerColor =
+                        if (vm.mensajeGuardado != null)
+                            Color(0xFF16A34A)
+                        else
+                            Color(0xFF94A3B8),
+
+                    disabledContentColor = Color.White
                 ),
+
                 shape = RoundedCornerShape(24.dp),
+
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(50.dp)
+
             ) {
+
                 Icon(
-                    imageVector = if (hayAlertaEnVivo) Icons.Default.Warning else Icons.Default.Save,
+                    imageVector = when {
+                        vm.mensajeGuardado != null ->
+                            Icons.Default.CheckCircle
+
+                        hayAlertaEnVivo ->
+                            Icons.Default.Warning
+
+                        else ->
+                            Icons.Default.Save
+                    },
+
                     contentDescription = null,
                     modifier = Modifier.size(20.dp)
                 )
-                Spacer(Modifier.width(8.dp))
-                Text(
-                    text =
-                        if (vm.idEnEdicion != null) {
 
+                Spacer(Modifier.width(8.dp))
+
+                Text(
+                    text = when {
+
+                        vm.mensajeGuardado != null ->
+                            vm.mensajeGuardado.orEmpty()
+
+                        vm.guardandoBitacora ->
+                            "Guardando..."
+
+                        vm.idEnEdicion != null ->
                             "Guardar cambios"
 
-                        } else if (hayAlertaEnVivo) {
-
+                        hayAlertaEnVivo ->
                             "Guardar y Notificar Alerta a Jefe de Centro"
 
-                        } else {
+                        else ->
+                            "Guardar Registros de Inmersion"
+                    },
 
-                            "Guardar Registros de Inmersión"
-                        },
                     fontWeight = FontWeight.Bold
                 )
             }
@@ -451,7 +571,11 @@ fun BitacoraScreen(
                                 // EDITAR
                                 Button(
                                     onClick = {
-                                        vm.cargarParaEditar(bit)
+                                        if (!vm.guardadoOcupado) vm.cargarParaEditar(bit)
+
+                                        scopeBitacora.launch {
+                                            scrollBitacora.animateScrollTo(0)
+                                        }
                                     },
                                     modifier = Modifier.weight(1f)
                                 ) {
@@ -463,7 +587,8 @@ fun BitacoraScreen(
 
 
                                 // ELIMINAR
-                                OutlinedButton(
+                                if (esSupervisor) {
+OutlinedButton(
                                     onClick = {
                                         vm.eliminar(bit)
                                     },
@@ -475,6 +600,7 @@ fun BitacoraScreen(
                                         fontSize = 12.sp
                                     )
                                 }
+}
                             }
 
 
@@ -482,7 +608,7 @@ fun BitacoraScreen(
                             // REVISIÓN DEL SUPERVISOR
 
 
-                            if (bit.estadoRevision != "REVISADA") {
+                            if (esSupervisor && bit.estadoRevision != "REVISADA") {
 
                                 Button(
                                     onClick = {
@@ -502,7 +628,7 @@ fun BitacoraScreen(
                                     )
                                 }
 
-                            } else {
+                            } else if (bit.estadoRevision == "REVISADA") {
 
                                 Surface(
                                     color = Color(0xFFD1FAE5),

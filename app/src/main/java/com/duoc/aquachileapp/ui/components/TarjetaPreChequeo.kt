@@ -32,14 +32,15 @@ import androidx.compose.ui.unit.sp
 
 import com.duoc.aquachileapp.model.PreChequeo
 import com.duoc.aquachileapp.model.Resultado
+import com.duoc.aquachileapp.model.textoEft
 import com.duoc.aquachileapp.ui.theme.Morado
 import com.duoc.aquachileapp.ui.theme.TextoSuave
 
 fun colorDe(resultado: Resultado): Color {
     return when (resultado) {
-        Resultado.CUMPLE -> Color(0xFF2E9E5B)
-        Resultado.OBSERVADO -> Color(0xFFE5A100)
-        Resultado.REQUIERE_REVISION -> Color(0xFFE03E3E)
+        Resultado.CUMPLE -> Color(0xFF16A34A)
+        Resultado.OBSERVADO -> Color(0xFFD97706)
+        Resultado.REQUIERE_REVISION -> Color(0xFFDC2626)
     }
 }
 
@@ -50,7 +51,7 @@ fun EtiquetaResultado(resultado: Resultado) {
         shape = RoundedCornerShape(50)
     ) {
         Text(
-            text = "Evaluación local: ${resultado.texto}",
+            text = "Evaluación local: ${resultado.textoEft}",
             color = Color.White,
             fontSize = 10.sp,
             modifier = Modifier.padding(

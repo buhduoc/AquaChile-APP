@@ -58,6 +58,7 @@ public class ApiSecurity {
    .authorizeHttpRequests(a->a.requestMatchers("/api/auth/login","/swagger-ui/**","/swagger-ui.html","/v3/api-docs/**").permitAll()
     .requestMatchers(HttpMethod.POST,"/api/usuarios").permitAll()
     .requestMatchers("/api/usuarios/**").hasRole("SUPERVISOR")
+    .requestMatchers("/api/bitacoras","/api/bitacoras/**").hasRole("SUPERVISOR")
     .requestMatchers(HttpMethod.DELETE,"/api/**").hasRole("SUPERVISOR")
     .requestMatchers(HttpMethod.PATCH,"/api/**").hasRole("SUPERVISOR")
     .requestMatchers("/api/**").hasAnyRole("BUZO","SUPERVISOR").anyRequest().denyAll())

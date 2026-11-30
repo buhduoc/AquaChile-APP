@@ -1,5 +1,7 @@
 package com.duoc.aquachileapp.viewmodel
 
+import com.duoc.aquachileapp.data.Remote.SesionSegura
+
 import android.util.Log
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
@@ -12,10 +14,90 @@ import com.duoc.aquachileapp.data.Remote.toDto
 import com.duoc.aquachileapp.model.BitacoraPostInmersion
 import com.duoc.aquachileapp.repository.BitacoraRepository
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.CancellationException
 import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
 
 class BitacoraViewModel : ViewModel() {
+
+    var buzoIdSeleccionado by mutableStateOf<Long?>(null)
+    var fechaFinInmersion by mutableStateOf("")
+
+    private var preChequeoEnEdicion: Int? = null
+
+    val catalogoBuzos = mutableStateListOf<
+        com.duoc.aquachileapp.data.Remote.BuzoResumenDto>()
+
+    var errorCatalogo by mutableStateOf<String?>(null)
+        private set
+
+    fun cargarCatalogoBuzos() {
+        catalogoBuzos.clear()
+
+        val sesion = SesionSegura.capturarSesion() ?: return
+
+        viewModelScope.launch {
+            try {
+                val api = com.duoc.aquachileapp.data.Remote
+                    .RetrofitClient.apiConToken(sesion.first)
+
+                val lista = api.listarBuzos()
+
+                if (SesionSegura.token != sesion.first) return@launch
+
+                catalogoBuzos.clear()
+                catalogoBuzos.addAll(lista)
+                errorCatalogo = null
+
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                errorCatalogo = "No se pudo cargar el catalogo"
+            }
+        }
+    }
+
+    fun seleccionarBuzo(
+        seleccionado: com.duoc.aquachileapp.data.Remote.BuzoResumenDto
+    ) {
+        buzoIdSeleccionado = seleccionado.id
+        buzo = seleccionado.nombre
+    }
+
+    private val zonaChile =
+        java.time.ZoneId.of("America/Santiago")
+
+    private val formatoFin =
+        DateTimeFormatter.ofPattern("dd-MM-uuuu HH:mm")
+            .withResolverStyle(
+                java.time.format.ResolverStyle.STRICT
+            )
+
+    private fun obtenerFin(): java.time.Instant? {
+        return runCatching {
+            val fecha = LocalDateTime.parse(
+                fechaFinInmersion, formatoFin
+            )
+
+            val offsets = zonaChile.rules.getValidOffsets(fecha)
+
+            require(offsets.size == 1)
+
+            fecha.toInstant(offsets.first())
+        }.getOrNull()
+    }
+
+
+    var guardandoBitacora by mutableStateOf(false)
+        private set
+
+    var mensajeGuardado by mutableStateOf<String?>(null)
+        private set
+
+    val guardadoOcupado: Boolean
+        get() = guardandoBitacora || mensajeGuardado != null
+
 
 
     // =========================================
@@ -65,6 +147,14 @@ class BitacoraViewModel : ViewModel() {
 
     //GET
     fun cargarDesdeServidor() {
+        registrosBitacora.clear()
+
+        val sesionConsulta = SesionSegura.capturarSesion()
+            ?: return
+
+        val usuarioConsulta = sesionConsulta.second
+
+        if (usuarioConsulta.id == null) return
 
         viewModelScope.launch {
 
@@ -72,8 +162,14 @@ class BitacoraViewModel : ViewModel() {
 
             try {
 
-                val respuesta =
-                    repository.listar()
+                val respuesta = repository.listar().filter {
+                    usuarioConsulta.esSupervisor ||
+                        it.creadorUsuarioId == usuarioConsulta.id
+                }
+
+                if (SesionSegura.token != sesionConsulta.first) {
+                    return@launch
+                }
 
 
                 registrosBitacora.clear()
@@ -120,6 +216,22 @@ class BitacoraViewModel : ViewModel() {
         preChequeoId: Int? = null,
         nombreBuzo: String? = null
     ) {
+
+        if (guardadoOcupado) return
+
+        val eraEdicion = idEnEdicion != null
+
+        val fin = obtenerFin()
+
+        if (buzoIdSeleccionado == null) {
+            error = "Selecciona un buzo registrado"
+            return
+        }
+
+        if (fin == null || fin.isAfter(java.time.Instant.now())) {
+            error = "Ingresa una fecha de termino valida y no futura"
+            return
+        }
 
         val tFondo =
             tiempoFondoStr.toIntOrNull()
@@ -213,8 +325,7 @@ class BitacoraViewModel : ViewModel() {
                 // MySQL genera el ID
                 id = idEnEdicion ?: 0,
 
-                preChequeoId =
-                    preChequeoId,
+                preChequeoId = preChequeoId ?: preChequeoEnEdicion,
 
                 centro =
                     centro.ifBlank {
@@ -242,8 +353,9 @@ class BitacoraViewModel : ViewModel() {
                 observaciones =
                     observaciones.trim(),
 
-                estadoRevision =
-                    "PENDIENTE"
+                estadoRevision = "PENDIENTE",
+                buzoId = buzoIdSeleccionado,
+                fechaFinInmersion = fin.toString()
             )
 
 
@@ -251,12 +363,15 @@ class BitacoraViewModel : ViewModel() {
         // POST SPRING BOOT
 
 
+        guardandoBitacora = true
+        errorServidor = null
+
         viewModelScope.launch {
 
             try {
                 val bitacoraFinal: BitacoraPostInmersion =
 
-                if (idEnEdicion == null) {
+                if (!eraEdicion) {
 
                     // POST - CREAR NUEVA BITÁCORA
 
@@ -335,6 +450,17 @@ class BitacoraViewModel : ViewModel() {
 
                 // LIMPIAR DESPUÉS DE POST O PUT EXITOSO
                 limpiarCampos()
+
+                mensajeGuardado = if (eraEdicion)
+                    "Cambio realizado"
+                else
+                    "Registro guardado"
+
+                guardandoBitacora = false
+
+                delay(3000)
+
+                mensajeGuardado = null
                 errorServidor = null
 
 
@@ -354,6 +480,9 @@ class BitacoraViewModel : ViewModel() {
                     "Error POST Bitácora HTTP ${e.code()} | $detalle"
                 )
 
+            } catch (e: CancellationException) {
+                throw e
+
             } catch (e: Exception) {
 
                 errorServidor =
@@ -364,6 +493,9 @@ class BitacoraViewModel : ViewModel() {
                     "Error POST Bitácora: ${e.message}",
                     e
                 )
+            } finally {
+                guardandoBitacora = false
+                mensajeGuardado = null
             }
         }
     }
@@ -372,6 +504,10 @@ class BitacoraViewModel : ViewModel() {
 
         idEnEdicion = null
         fechaEnEdicion = null
+        preChequeoEnEdicion = null
+        buzoIdSeleccionado = null
+        fechaFinInmersion = ""
+        buzo = ""
         tiempoFondoStr = ""
         profundidadStr = ""
         velDescensoStr = ""
@@ -476,6 +612,10 @@ class BitacoraViewModel : ViewModel() {
         // Salir del modo edición
         idEnEdicion = null
         fechaEnEdicion = null
+        preChequeoEnEdicion = null
+        buzoIdSeleccionado = null
+        fechaFinInmersion = ""
+        buzo = ""
 
         // Limpiar formulario
         tiempoFondoStr = ""
@@ -501,8 +641,15 @@ class BitacoraViewModel : ViewModel() {
         idEnEdicion =
             bitacora.id
 
-        fechaEnEdicion =
-            bitacora.fechaHora
+        fechaEnEdicion = bitacora.fechaHora
+        preChequeoEnEdicion = bitacora.preChequeoId
+        buzoIdSeleccionado = bitacora.buzoId
+
+        fechaFinInmersion = runCatching {
+            java.time.Instant.parse(
+                bitacora.fechaFinInmersion.orEmpty()
+            ).atZone(zonaChile).format(formatoFin)
+        }.getOrDefault("")
 
         centro =
             bitacora.centro
