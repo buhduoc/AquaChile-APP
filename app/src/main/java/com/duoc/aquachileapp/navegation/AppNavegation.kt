@@ -369,6 +369,10 @@ fun AppNavigation(
                 }
 
                 composable("bitacora") {
+
+                    LaunchedEffect(Unit) {
+                        bitacora.cargarDesdeServidor()
+                    }
                     BitacoraScreen(
                         vm = bitacora,
 

@@ -63,15 +63,6 @@ class BitacoraViewModel : ViewModel() {
     var error by mutableStateOf<String?>(null)
 
 
-    // =========================================
-    // INICIO
-    // =========================================
-
-    init {
-
-        cargarDesdeServidor()
-    }
-
     //GET
     fun cargarDesdeServidor() {
 

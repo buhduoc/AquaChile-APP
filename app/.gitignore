@@ -48,3 +48,6 @@ application-local.properties
 /evidencias/03-compose-ui-test/
 /evidencias/reportes-finales/
 /evidencias/reportes-version-previa/
+
+/release/
+*.apk
