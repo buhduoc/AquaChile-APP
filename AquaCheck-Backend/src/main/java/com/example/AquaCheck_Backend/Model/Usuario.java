@@ -127,4 +127,44 @@ public class Usuario {
     public void setAprobada(Boolean aprobado) {
         this.aprobada = aprobado;
     }
+
+    private Integer edad;
+    private Double pesoKg;
+    private Double alturaCm;
+    private Boolean examenPreocupacionalVigente;
+    private Boolean testEsfuerzoVigente;
+    private Integer puntajeEscuelaCalbuco;
+
+    public Integer getEdad() { return edad; }
+    public void setEdad(Integer valor) { edad = valor; }
+
+    public Double getPesoKg() { return pesoKg; }
+    public void setPesoKg(Double valor) { pesoKg = valor; }
+
+    public Double getAlturaCm() { return alturaCm; }
+    public void setAlturaCm(Double valor) { alturaCm = valor; }
+
+    public Boolean getExamenPreocupacionalVigente() {
+        return examenPreocupacionalVigente;
+    }
+
+    public void setExamenPreocupacionalVigente(Boolean valor) {
+        examenPreocupacionalVigente = valor;
+    }
+
+    public Boolean getTestEsfuerzoVigente() {
+        return testEsfuerzoVigente;
+    }
+
+    public void setTestEsfuerzoVigente(Boolean valor) {
+        testEsfuerzoVigente = valor;
+    }
+
+    public Integer getPuntajeEscuelaCalbuco() {
+        return puntajeEscuelaCalbuco;
+    }
+
+    public void setPuntajeEscuelaCalbuco(Integer valor) {
+        puntajeEscuelaCalbuco = valor;
+    }
 }

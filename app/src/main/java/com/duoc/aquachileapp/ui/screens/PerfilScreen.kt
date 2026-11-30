@@ -1,42 +1,13 @@
 package com.duoc.aquachileapp.ui.screens
 
 import androidx.compose.foundation.Image
-import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.CheckCircle
-import androidx.compose.material.icons.filled.Lock
-import androidx.compose.material.icons.filled.Save
-import androidx.compose.material.icons.filled.Warning
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
-import androidx.compose.material3.Switch
-import androidx.compose.material3.SwitchDefaults
-import androidx.compose.material3.Text
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -45,370 +16,498 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
+import androidx.lifecycle.viewmodel.compose.viewModel
 import com.duoc.aquachileapp.R
-import com.duoc.aquachileapp.domain.Reglas
-import com.duoc.aquachileapp.model.SemaforoRiesgo
 import com.duoc.aquachileapp.model.Usuario
-import com.duoc.aquachileapp.ui.components.Campo
+import com.duoc.aquachileapp.viewmodel.CuentasViewModel
+import com.duoc.aquachileapp.viewmodel.PerfilViewModel
+import com.duoc.aquachileapp.data.Remote.PerfilEdicionDto
+import com.duoc.aquachileapp.ui.components.recordarSinInternet
 import com.duoc.aquachileapp.ui.components.PastillaTab
 import com.duoc.aquachileapp.ui.theme.Morado
-import com.duoc.aquachileapp.viewmodel.CuentasViewModel
+import java.time.Instant
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
 
 @Composable
 fun PerfilScreen(
     usuario: Usuario?,
     cuentas: CuentasViewModel? = null,
-    onActualizarPerfil: ((Usuario) -> Unit)? = null
+    onActualizarPerfil: ((Usuario) -> Unit)? = null,
+    vm: PerfilViewModel = viewModel()
 ) {
-    var tabPerfilSeleccionada by remember { mutableIntStateOf(0) }
-
-    val nombre = usuario?.nombre ?: "Usuario"
-    val rol = usuario?.rol ?: "Sin rol"
-    val rut = usuario?.rut ?: "Sin rut"
-    val telefono = usuario?.telefono ?: "Sin telefono"
-    val correo = usuario?.correo ?: "Sin correo"
-
-    // Datos biométricos y de acreditaciones
-    var edadStr by remember(usuario) { mutableStateOf((usuario?.edad ?: 45).toString()) }
-    var pesoStr by remember(usuario) { mutableStateOf((usuario?.pesoKg ?: 80.0).toString()) }
-    var alturaStr by remember(usuario) { mutableStateOf((usuario?.alturaCm ?: 172.0).toString()) }
-    var examenVigente by remember(usuario) { mutableStateOf(usuario?.examenPreocupacionalVigente ?: true) }
-    var testVigente by remember(usuario) { mutableStateOf(usuario?.testEsfuerzoVigente ?: false) }
-    var puntajeCalbucoStr by remember(usuario) { mutableStateOf((usuario?.puntajeEscuelaCalbuco ?: 85).toString()) }
-
-    var mensajeGuardado by remember { mutableStateOf<String?>(null) }
-
-    // Evaluación en vivo del perfil
-    val edadNum = edadStr.toIntOrNull() ?: 45
-    val pesoNum = pesoStr.toDoubleOrNull() ?: 80.0
-    val alturaNum = alturaStr.toDoubleOrNull() ?: 172.0
-    val puntajeNum = puntajeCalbucoStr.toIntOrNull() ?: 85
-
-    val valPerfil = Reglas.evaluarValidacion(
-        edad = edadNum,
-        pesoKg = pesoNum,
-        alturaCm = alturaNum,
-        examenPreocupacionalVigente = examenVigente,
-        testEsfuerzoVigente = testVigente,
-        puntajeEscuelaCalbuco = puntajeNum,
-        sistolica = 120,
-        diastolica = 80,
-        saturacion = 98,
-        alertasSalud = emptyList(),
-        itemsChecklist = emptyList()
-    )
-
-    val fotoPerfil = if (usuario?.esSupervisor == true) {
-        R.drawable.supervisor_demo
-    } else {
-        R.drawable.buzo_demo
+    if (usuario == null) {
+        Text("No hay una sesion activa")
+        return
     }
+
+    val offline = recordarSinInternet()
+
+    var editando by remember(usuario.id) {
+        mutableStateOf(false)
+    }
+
+    var tab by remember { mutableIntStateOf(0) }
+
+    var nombre by remember(usuario) {
+        mutableStateOf(usuario.nombre)
+    }
+    var correo by remember(usuario) {
+        mutableStateOf(usuario.correo)
+    }
+    var telefono by remember(usuario) {
+        mutableStateOf(usuario.telefono)
+    }
+    var edad by remember(usuario) {
+        mutableStateOf(usuario.edad.toString())
+    }
+    var peso by remember(usuario) {
+        mutableStateOf(usuario.pesoKg.toString())
+    }
+    var altura by remember(usuario) {
+        mutableStateOf(usuario.alturaCm.toString())
+    }
+    var examen by remember(usuario) {
+        mutableStateOf(usuario.examenPreocupacionalVigente)
+    }
+    var esfuerzo by remember(usuario) {
+        mutableStateOf(usuario.testEsfuerzoVigente)
+    }
+    var puntaje by remember(usuario) {
+        mutableStateOf(usuario.puntajeEscuelaCalbuco.toString())
+    }
+
+    var errorLocal by remember {
+        mutableStateOf<String?>(null)
+    }
+
+    LaunchedEffect(usuario.id, offline) {
+        if (!offline) {
+            vm.cargar {
+                onActualizarPerfil?.invoke(it)
+            }
+        }
+    }
+
+    val disponibilidad = vm.disponibilidad
+        ?.takeIf { it.id == usuario.id && !offline }
+
+    val estado = when (disponibilidad?.disponibilidad) {
+        "DISPONIBLE" -> "Disponible"
+        "EN_DESCANSO" -> "En descanso"
+        else -> "Sin verificar"
+    }
+
+    val colorEstado = when (estado) {
+        "Disponible" -> Color(0xFF047857)
+        "En descanso" -> Color(0xFFD97706)
+        else -> Color(0xFFDC2626)
+    }
+
+    val colorBoton = if (offline) {
+        Color(0xFF64748B)
+    } else Morado
+
+    val habilitado = editando && !vm.cargando && !offline
 
     Column(
         modifier = Modifier
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
-            .padding(horizontal = 16.dp, vertical = 16.dp),
+            .padding(16.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
-
         Image(
-            painter = painterResource(id = fotoPerfil),
+            painter = painterResource(
+                if (usuario.esSupervisor)
+                    R.drawable.supervisor_demo
+                else R.drawable.buzo_demo
+            ),
             contentDescription = "Foto de perfil",
             modifier = Modifier
-                .size(120.dp)
+                .size(110.dp)
                 .clip(CircleShape),
             contentScale = ContentScale.Crop
         )
 
-        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            Text(
-                text = nombre,
-                style = MaterialTheme.typography.headlineSmall,
-                fontWeight = FontWeight.Bold,
-                color = Color(0xFF07152F)
-            )
+        Text(
+            usuario.nombre,
+            style = MaterialTheme.typography.headlineSmall,
+            fontWeight = FontWeight.Bold
+        )
 
+        Text(usuario.rol)
+
+        if (!usuario.esSupervisor) {
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(16.dp),
+                colors = CardDefaults.cardColors(
+                    containerColor = colorEstado.copy(alpha = 0.09f)
+                )
+            ) {
+                Column(
+                    modifier = Modifier.padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Text(
+                        "Disponibilidad de buceo",
+                        fontWeight = FontWeight.Bold
+                    )
+
+                    Text(
+                        estado,
+                        color = colorEstado,
+                        style = MaterialTheme.typography.titleLarge,
+                        fontWeight = FontWeight.Bold
+                    )
+
+                    Text(
+                        "Ultima inmersion: " +
+                            fechaPerfil(disponibilidad?.ultimaInmersion)
+                    )
+
+                    Text(
+                        "Proxima disponibilidad: " +
+                            fechaPerfil(disponibilidad?.proximaDisponibilidad)
+                    )
+
+                    Text(
+                        when (estado) {
+                            "Disponible" ->
+                                "Descanso de 24 horas cumplido."
+                            "En descanso" ->
+                                "Debe completar las 24 horas de descanso."
+                            else ->
+                                "No existe historial verificable o conexion."
+                        },
+                        color = colorEstado
+                    )
+
+                    Text(
+                        "No constituye una autorizacion de inmersion.",
+                        style = MaterialTheme.typography.bodySmall
+                    )
+
+                    OutlinedButton(
+                        enabled = !offline && !vm.cargando && !editando,
+                        onClick = {
+                            vm.cargar {
+                                onActualizarPerfil?.invoke(it)
+                            }
+                        }
+                    ) {
+                        Text("Actualizar disponibilidad")
+                    }
+                }
+            }
+        }
+
+        if (offline) {
             Text(
-                text = rol,
-                style = MaterialTheme.typography.bodyMedium,
-                color = Color(0xFF4F5665)
+                "Modo offline: perfil de solo lectura.",
+                color = Color(0xFF64748B)
             )
         }
 
-        // Pestañas Internas del Perfil
+        if (vm.cargando) {
+            LinearProgressIndicator(
+                modifier = Modifier.fillMaxWidth()
+            )
+        }
+
+        if (!editando) {
+            Button(
+                enabled = !offline && !vm.cargando,
+                onClick = {
+                    nombre = usuario.nombre
+                    correo = usuario.correo
+                    telefono = usuario.telefono
+                    edad = usuario.edad.toString()
+                    peso = usuario.pesoKg.toString()
+                    altura = usuario.alturaCm.toString()
+                    examen = usuario.examenPreocupacionalVigente
+                    esfuerzo = usuario.testEsfuerzoVigente
+                    puntaje = usuario.puntajeEscuelaCalbuco.toString()
+                    errorLocal = null
+                    editando = true
+                },
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = colorBoton
+                ),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Text("Editar perfil")
+            }
+        }
+
         Row(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterHorizontally)
+            horizontalArrangement = Arrangement.spacedBy(
+                10.dp, Alignment.CenterHorizontally
+            )
         ) {
             PastillaTab(
-                texto = "Información Personal",
-                seleccionada = tabPerfilSeleccionada == 0,
-                onClick = { tabPerfilSeleccionada = 0 }
+                texto = "Informacion personal",
+                seleccionada = tab == 0,
+                onClick = { tab = 0 }
             )
-
             PastillaTab(
-                texto = "Biométricos y Buceo",
-                seleccionada = tabPerfilSeleccionada == 1,
-                onClick = { tabPerfilSeleccionada = 1 }
+                texto = "Biometricos y buceo",
+                seleccionada = tab == 1,
+                onClick = { tab = 1 }
             )
         }
 
-        when (tabPerfilSeleccionada) {
-            0 -> {
-                // Card 0: Información personal
-                Card(
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(16.dp),
-                    colors = CardDefaults.cardColors(containerColor = Color.White),
-                    elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
-                ) {
-                    Column(
-                        modifier = Modifier.padding(16.dp),
-                        verticalArrangement = Arrangement.spacedBy(10.dp)
-                    ) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Text(
-                                text = "Información del usuario",
-                                style = MaterialTheme.typography.titleMedium,
-                                fontWeight = FontWeight.Bold,
-                                color = Color(0xFF374151)
-                            )
-
-                            Box(
-                                modifier = Modifier
-                                    .background(color = Color(0xFFBDF5E7), shape = RoundedCornerShape(20.dp))
-                                    .padding(horizontal = 10.dp, vertical = 4.dp)
-                            ) {
-                                Text(
-                                    text = "Perfil Activo",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = Color(0xFF168C79)
-                                )
-                            }
-                        }
-
-                        DatoPerfil(titulo = "Nombre", valor = nombre)
-                        SeparadorPerfil()
-                        DatoPerfil(titulo = "Rol", valor = rol)
-                        SeparadorPerfil()
-                        DatoPerfil(titulo = "RUT", valor = rut)
-                        SeparadorPerfil()
-                        DatoPerfil(titulo = "Teléfono", valor = telefono)
-                        SeparadorPerfil()
-                        DatoPerfil(titulo = "Correo", valor = correo)
+        Card(
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(16.dp),
+            colors = CardDefaults.cardColors(
+                containerColor = Color.White
+            ),
+            elevation = CardDefaults.cardElevation(2.dp)
+        ) {
+            Column(
+                modifier = Modifier.padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                if (tab == 0) {
+                    CampoPerfil("Nombre", nombre, habilitado) {
+                        nombre = it
                     }
-                }
-            }
+                    CampoPerfil("Correo", correo, habilitado) {
+                        correo = it
+                    }
+                    CampoPerfil("Telefono", telefono, habilitado) {
+                        telefono = it
+                    }
+                    CampoPerfil("RUT", usuario.rut, false) {}
+                    CampoPerfil("Rol", usuario.rol, false) {}
+                } else {
+                    Text(
+                        "Datos y acreditaciones simuladas",
+                        fontWeight = FontWeight.Bold
+                    )
 
-            1 -> {
-                // Card 1: Datos Biométricos y Acreditaciones de Buceo
-                Card(
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(16.dp),
-                    colors = CardDefaults.cardColors(containerColor = Color.White),
-                    elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
-                ) {
-                    Column(
-                        modifier = Modifier.padding(16.dp),
-                        verticalArrangement = Arrangement.spacedBy(12.dp)
+                                        val imc = if (usuario.alturaCm > 0 && usuario.pesoKg > 0) {
+                        usuario.pesoKg / Math.pow(usuario.alturaCm / 100.0, 2.0)
+                    } else null
+
+                    val evaluacion = if (
+                        usuario.edad > 0 &&
+                        usuario.pesoKg > 0 &&
+                        usuario.alturaCm > 0
+                    ) {
+                        com.duoc.aquachileapp.domain.Reglas.evaluarValidacion(
+                            edad = usuario.edad,
+                            pesoKg = usuario.pesoKg,
+                            alturaCm = usuario.alturaCm,
+                            examenPreocupacionalVigente = usuario.examenPreocupacionalVigente,
+                            testEsfuerzoVigente = usuario.testEsfuerzoVigente,
+                            puntajeEscuelaCalbuco = usuario.puntajeEscuelaCalbuco,
+                            sistolica = 120,
+                            diastolica = 80,
+                            saturacion = 98,
+                            alertasSalud = emptyList(),
+                            itemsChecklist = emptyList()
+                        )
+                    } else null
+
+                    HorizontalDivider()
+
+                    Text(
+                        "Resumen biometrico",
+                        fontWeight = FontWeight.Bold
+                    )
+
+                    Text(
+                        "IMC: " + (imc?.let {
+                            String.format(java.util.Locale.US, "%.1f", it)
+                        } ?: "Sin datos")
+                    )
+
+                    if (!usuario.examenPreocupacionalVigente ||
+                        !usuario.testEsfuerzoVigente ||
+                        usuario.puntajeEscuelaCalbuco < 70 ||
+                        evaluacion == null
                     ) {
                         Text(
-                            text = "Datos Biométricos y Acreditaciones de Buceo",
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.Bold,
-                            color = Color(0xFF374151)
+                            "Acreditaciones pendientes de revision",
+                            color = Color(0xFFD97706),
+                            fontWeight = FontWeight.Bold
                         )
+                    } else {
+                        Text(
+                            "Acreditaciones simuladas registradas",
+                            color = Color(0xFF047857),
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
 
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Campo(edadStr, { edadStr = it; mensajeGuardado = null }, "Edad (años)", Modifier.weight(1f), numero = true)
-                            Campo(pesoStr, { pesoStr = it; mensajeGuardado = null }, "Peso (kg)", Modifier.weight(1f), numero = true)
-                            Campo(alturaStr, { alturaStr = it; mensajeGuardado = null }, "Altura (cm)", Modifier.weight(1f), numero = true)
-                        }
+                    Text(
+                        "Evaluacion referencial. No acredita aptitud medica ni autoriza una inmersion.",
+                        style = MaterialTheme.typography.bodySmall
+                    )
 
-                        Card(
-                            colors = CardDefaults.cardColors(containerColor = Color(0xFFF9FAFB)),
-                            shape = RoundedCornerShape(12.dp),
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
-                            Column(
-                                modifier = Modifier.padding(12.dp),
-                                verticalArrangement = Arrangement.spacedBy(8.dp)
-                            ) {
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.SpaceBetween,
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    Text("Examen Preocupacional Vigente", style = MaterialTheme.typography.bodyMedium)
-                                    Switch(
-                                        checked = examenVigente,
-                                        onCheckedChange = { examenVigente = it; mensajeGuardado = null },
-                                        colors = SwitchDefaults.colors(checkedThumbColor = Color.White, checkedTrackColor = Morado)
-                                    )
-                                }
+                    CampoPerfil("Edad", edad, habilitado) {
+                        edad = it
+                    }
+                    CampoPerfil("Peso (kg)", peso, habilitado) {
+                        peso = it
+                    }
+                    CampoPerfil("Altura (cm)", altura, habilitado) {
+                        altura = it
+                    }
+                    CampoPerfil(
+                        "Puntaje Escuela Calbuco (0-100)",
+                        puntaje,
+                        habilitado
+                    ) {
+                        puntaje = it
+                    }
 
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.SpaceBetween,
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    Text("Test de Esfuerzo Vigente (>45 años)", style = MaterialTheme.typography.bodyMedium)
-                                    Switch(
-                                        checked = testVigente,
-                                        onCheckedChange = { testVigente = it; mensajeGuardado = null },
-                                        colors = SwitchDefaults.colors(checkedThumbColor = Color.White, checkedTrackColor = Morado)
-                                    )
-                                }
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            "Examen preocupacional vigente",
+                            modifier = Modifier.weight(1f)
+                        )
+                        Switch(
+                            checked = examen,
+                            enabled = habilitado,
+                            onCheckedChange = { examen = it }
+                        )
+                    }
 
-                                Campo(
-                                    valor = puntajeCalbucoStr,
-                                    alCambiar = { puntajeCalbucoStr = it; mensajeGuardado = null },
-                                    etiqueta = "Puntaje Escuela Buceo Calbuco (0-100 pts)",
-                                    numero = true
-                                )
-                            }
-                        }
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            "Test de esfuerzo vigente",
+                            modifier = Modifier.weight(1f)
+                        )
+                        Switch(
+                            checked = esfuerzo,
+                            enabled = habilitado,
+                            onCheckedChange = { esfuerzo = it }
+                        )
+                    }
+                }
+            }
+        }
 
-                        // Tarjeta Semáforo del Perfil
-                        Card(
-                            colors = CardDefaults.cardColors(containerColor = valPerfil.semaforo.color.copy(alpha = 0.12f)),
-                            shape = RoundedCornerShape(12.dp),
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
-                            Column(
-                                modifier = Modifier.padding(12.dp),
-                                verticalArrangement = Arrangement.spacedBy(6.dp)
-                            ) {
-                                Row(
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                                ) {
-                                    Icon(
-                                        imageVector = if (valPerfil.estaBloqueado) Icons.Default.Lock else if (valPerfil.semaforo == SemaforoRiesgo.AMARILLO) Icons.Default.Warning else Icons.Default.CheckCircle,
-                                        contentDescription = null,
-                                        tint = valPerfil.semaforo.color,
-                                        modifier = Modifier.size(20.dp)
-                                    )
-                                    Text(
-                                        text = "Semáforo Perfil: ${valPerfil.semaforo.titulo}",
-                                        style = MaterialTheme.typography.titleSmall,
-                                        fontWeight = FontWeight.Bold,
-                                        color = valPerfil.semaforo.color
-                                    )
-                                }
+        if (editando) {
+            Button(
+                enabled = habilitado,
+                modifier = Modifier.fillMaxWidth(),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = colorBoton
+                ),
+                onClick = {
+                    val e = edad.toIntOrNull()
+                    val p = peso.replace(",", ".").toDoubleOrNull()
+                    val a = altura.replace(",", ".").toDoubleOrNull()
+                    val pt = puntaje.toIntOrNull()
 
-                                Text(
-                                    text = "IMC: ${valPerfil.imc} kg/m² (${valPerfil.imcCategoria})",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = Color(0xFF374151)
-                                )
+                    if (
+                        nombre.isBlank() ||
+                        correo.isBlank() ||
+                        telefono.isBlank() ||
+                        e == null || e !in 18..100 ||
+                        p == null || p !in 30.0..300.0 ||
+                        a == null || a !in 100.0..250.0 ||
+                        pt == null || pt !in 0..100
+                    ) {
+                        errorLocal = "Revisa los datos ingresados."
+                    } else {
+                        errorLocal = null
 
-                                if (valPerfil.estaBloqueado) {
-                                    Surface(
-                                        color = Color(0xFFFEE2E2),
-                                        shape = RoundedCornerShape(8.dp),
-                                        modifier = Modifier.fillMaxWidth()
-                                    ) {
-                                        Column(modifier = Modifier.padding(8.dp)) {
-                                            Text("⛔ REQUISITOS DE PERFIL INCUMPLIDOS:", color = Color(0xFFDC2626), fontWeight = FontWeight.Bold, fontSize = 11.sp)
-                                            valPerfil.motivosBloqueo.forEach { m ->
-                                                Text("• $m", color = Color(0xFF991B1B), fontSize = 11.sp)
-                                            }
-                                        }
-                                    }
-                                }
-                            }
-                        }
-
-                        Button(
-                            onClick = {
-                                if (usuario != null) {
-                                    val usuarioAct = usuario.copy(
-                                        edad = edadNum,
-                                        pesoKg = pesoNum,
-                                        alturaCm = alturaNum,
-                                        examenPreocupacionalVigente = examenVigente,
-                                        testEsfuerzoVigente = testVigente,
-                                        puntajeEscuelaCalbuco = puntajeNum
-                                    )
-                                    cuentas?.actualizarBiometricos(
-                                        usuarioId = usuario.correo.ifBlank { usuario.rut },
-                                        edad = edadNum,
-                                        pesoKg = pesoNum,
-                                        alturaCm = alturaNum,
-                                        examenVigente = examenVigente,
-                                        testVigente = testVigente,
-                                        puntajeCalbuco = puntajeNum
-                                    )
-                                    onActualizarPerfil?.invoke(usuarioAct)
-                                    mensajeGuardado = "Acreditaciones de perfil actualizadas correctamente"
-                                }
-                            },
-                            colors = ButtonDefaults.buttonColors(containerColor = Morado, contentColor = Color.White),
-                            shape = RoundedCornerShape(12.dp),
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(46.dp)
-                        ) {
-                            Icon(Icons.Default.Save, contentDescription = null, modifier = Modifier.size(18.dp))
-                            Text(" Guardar Biométricos de Perfil", fontWeight = FontWeight.Bold)
-                        }
-
-                        mensajeGuardado?.let { msj ->
-                            Text(
-                                text = msj,
-                                color = Color(0xFF047857),
-                                style = MaterialTheme.typography.bodySmall,
-                                fontWeight = FontWeight.Bold
+                        vm.guardar(
+                            PerfilEdicionDto(
+                                nombre = nombre.trim(),
+                                correo = correo.trim(),
+                                telefono = telefono.trim(),
+                                edad = e,
+                                pesoKg = p,
+                                alturaCm = a,
+                                examenPreocupacionalVigente = examen,
+                                testEsfuerzoVigente = esfuerzo,
+                                puntajeEscuelaCalbuco = pt
                             )
+                        ) {
+                            onActualizarPerfil?.invoke(it)
+                            editando = false
                         }
                     }
                 }
+            ) {
+                Text("Guardar cambios")
+            }
+
+            OutlinedButton(
+                enabled = !vm.cargando,
+                modifier = Modifier.fillMaxWidth(),
+                onClick = {
+                    nombre = usuario.nombre
+                    correo = usuario.correo
+                    telefono = usuario.telefono
+                    edad = usuario.edad.toString()
+                    peso = usuario.pesoKg.toString()
+                    altura = usuario.alturaCm.toString()
+                    examen = usuario.examenPreocupacionalVigente
+                    esfuerzo = usuario.testEsfuerzoVigente
+                    puntaje = usuario.puntajeEscuelaCalbuco.toString()
+                    errorLocal = null
+                    editando = false
+                }
+            ) {
+                Text("Cancelar")
+            }
+        }
+
+        (errorLocal ?: vm.error)?.let {
+            Text(it, color = Color(0xFFDC2626))
+        }
+
+        if (!editando) {
+            vm.mensaje?.let {
+                Text(
+                    it,
+                    color = Color(0xFF047857),
+                    fontWeight = FontWeight.Bold
+                )
             }
         }
     }
 }
 
 @Composable
-fun DatoPerfil(
-    titulo: String,
-    valor: String
+private fun CampoPerfil(
+    etiqueta: String,
+    valor: String,
+    editable: Boolean,
+    cambiar: (String) -> Unit
 ) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(vertical = 10.dp),
-        horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Text(
-            text = titulo,
-            style = MaterialTheme.typography.bodyMedium,
-            color = Color(0xFF707784)
-        )
-
-        Text(
-            text = valor,
-            style = MaterialTheme.typography.bodyMedium,
-            fontWeight = FontWeight.Bold,
-            color = Color(0xFF4B5563)
-        )
-    }
+    OutlinedTextField(
+        value = valor,
+        onValueChange = cambiar,
+        label = { Text(etiqueta) },
+        readOnly = !editable,
+        singleLine = true,
+        modifier = Modifier.fillMaxWidth()
+    )
 }
 
-@Composable
-fun SeparadorPerfil() {
-    Box(
-        modifier = Modifier
-            .fillMaxWidth()
-            .height(1.dp)
-            .background(Color(0xFFF0F1F4))
-    )
+private fun fechaPerfil(valor: String?): String {
+    if (valor.isNullOrBlank()) return "Sin registro"
+
+    return runCatching {
+        Instant.parse(valor)
+            .atZone(ZoneId.of("America/Santiago"))
+            .format(
+                DateTimeFormatter.ofPattern("dd-MM-yyyy HH:mm")
+            )
+    }.getOrDefault(valor)
 }

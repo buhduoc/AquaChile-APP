@@ -13,7 +13,13 @@ data class UsuarioDto(
     val telefono: String,
     val correo: String,
     val aprobada: Boolean,
-    val token: String? = null
+    val token: String? = null,
+    val edad: Int? = null,
+    val pesoKg: Double? = null,
+    val alturaCm: Double? = null,
+    val examenPreocupacionalVigente: Boolean? = null,
+    val testEsfuerzoVigente: Boolean? = null,
+    val puntajeEscuelaCalbuco: Int? = null
 )
 
 
