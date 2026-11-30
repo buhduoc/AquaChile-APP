@@ -6,6 +6,13 @@ import retrofit2.http.*
 //esto corresponde a GET http://localhost:8080/api/usuarios
 interface ApiService {
 
+    @GET("api/perfil")
+    suspend fun obtenerPerfil(): PerfilDto
+
+    @PUT("api/perfil")
+    suspend fun guardarPerfil(@Body datos: PerfilEdicionDto): PerfilDto
+
+
     @GET("api/buzos")
     suspend fun listarBuzos(): List<BuzoResumenDto>
 

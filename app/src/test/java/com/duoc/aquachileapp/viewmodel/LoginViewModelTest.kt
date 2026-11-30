@@ -48,11 +48,73 @@ class LoginViewModelTest {
         vm.iniciarSesion { resultado=it }; assertTrue(vm.cargando)
         vm.iniciarSesion { fail("Peticion duplicada") }
         advanceUntilIdle()
-        assertEquals(Usuario(perfil.nombre,perfil.rol,perfil.rut,perfil.correo,perfil.telefono,id=perfil.id),resultado)
+        assertEquals(
+            Usuario(
+                nombre = perfil.nombre,
+                rol = perfil.rol,
+                rut = perfil.rut,
+                correo = perfil.correo,
+                telefono = perfil.telefono,
+                edad = 0,
+                pesoKg = 0.0,
+                alturaCm = 0.0,
+                examenPreocupacionalVigente = false,
+                testEsfuerzoVigente = false,
+                puntajeEscuelaCalbuco = 0,
+                id = perfil.id
+            ),
+            resultado
+        )
         assertNull(vm.error); assertEquals("",vm.contrasena); assertFalse(vm.cargando)
         coVerify(exactly=1) { api.login(LoginRequest("buzo"," clave ")) }
         verify(exactly=1) { SesionSegura.guardar("token-prueba",any()) }
     }
+
+    @Test fun recuperaDatosBiometricosGuardados() = runTest {
+        val perfilGuardado = perfil.copy(
+            edad = 32,
+            pesoKg = 76.5,
+            alturaCm = 178.0,
+            examenPreocupacionalVigente = true,
+            testEsfuerzoVigente = true,
+            puntajeEscuelaCalbuco = 92
+        )
+
+        coEvery { api.login(any()) } returns perfilGuardado
+
+        val vm = LoginViewModel()
+        var resultado: Usuario? = null
+
+        vm.onUsuarioChange("buzo")
+        vm.onContrasenaChange("clave")
+        vm.iniciarSesion { resultado = it }
+
+        advanceUntilIdle()
+
+        val esperado = Usuario(
+            nombre = perfil.nombre,
+            rol = perfil.rol,
+            rut = perfil.rut,
+            correo = perfil.correo,
+            telefono = perfil.telefono,
+            edad = 32,
+            pesoKg = 76.5,
+            alturaCm = 178.0,
+            examenPreocupacionalVigente = true,
+            testEsfuerzoVigente = true,
+            puntajeEscuelaCalbuco = 92,
+            id = perfil.id
+        )
+
+        assertEquals(esperado, resultado)
+        assertNull(vm.error)
+        assertFalse(vm.cargando)
+
+        verify(exactly = 1) {
+            SesionSegura.guardar("token-prueba", esperado)
+        }
+    }
+
     @Test fun erroresHttp() = runTest {
         for ((codigo,mensaje) in listOf(401 to "Usuario o contraseña incorrectos",403 to "Tu cuenta está pendiente de aprobación por un supervisor",500 to "Error del servidor")) {
             coEvery { api.login(any()) } throws HttpException(Response.error<UsuarioDto>(codigo,"".toResponseBody()))
