@@ -41,8 +41,7 @@ class NuevoViewModel : ViewModel() {
 
         historialVerificado =
             catalogoVerificado &&
-            principal?.historialVerificado == true &&
-            principal.disponibilidad == "DISPONIBLE"
+            principal?.historialVerificado == true
 
         ultimaInmersion = runCatching {
             java.time.Instant.parse(

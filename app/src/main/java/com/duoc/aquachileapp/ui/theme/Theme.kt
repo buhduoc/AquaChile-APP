@@ -23,7 +23,7 @@ private val EsquemaApp = lightColorScheme(
     surfaceVariant = ChipClaro,
     onSurfaceVariant = TextoSuave,
     surfaceContainerHighest = Color.White,
-    outline = Color(0xFFCBD0E8)
+    outline = Color(0xFFCBD5E1)
 )
 
 private val FormasApp = Shapes(

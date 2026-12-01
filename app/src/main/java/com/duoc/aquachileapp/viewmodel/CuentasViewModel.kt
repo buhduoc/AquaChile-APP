@@ -113,7 +113,8 @@ class CuentasViewModel : ViewModel() {
         nombre: String,
         rut: String,
         telefono: String,
-        correo: String
+        correo: String,
+        onResultado: (String?) -> Unit = {}
     ): String? {
 
         val id = limpiar(usuario)
@@ -186,6 +187,7 @@ class CuentasViewModel : ViewModel() {
 
 
                 errorApi = null
+                onResultado(null)
 
 
                 Log.d(
@@ -198,6 +200,7 @@ class CuentasViewModel : ViewModel() {
 
                 errorApi =
                     "No se pudo registrar el usuario"
+                onResultado(errorApi)
 
 
                 Log.e(

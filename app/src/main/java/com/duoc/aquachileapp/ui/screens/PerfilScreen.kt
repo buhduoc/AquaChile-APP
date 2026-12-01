@@ -93,15 +93,15 @@ fun PerfilScreen(
         ?.takeIf { it.id == usuario.id && !offline }
 
     val estado = when (disponibilidad?.disponibilidad) {
-        "DISPONIBLE" -> "Disponible"
-        "EN_DESCANSO" -> "En descanso"
-        else -> "Sin verificar"
+        "DISPONIBLE" -> "ACTIVO"
+        "EN_DESCANSO" -> "EN DESCANSO"
+        else -> "SIN VERIFICAR"
     }
 
     val colorEstado = when (estado) {
-        "Disponible" -> Color(0xFF047857)
-        "En descanso" -> Color(0xFFD97706)
-        else -> Color(0xFFDC2626)
+        "ACTIVO" -> Color(0xFF047857)
+        "EN DESCANSO" -> Color(0xFFD97706)
+        else -> Color(0xFF64748B)
     }
 
     val colorBoton = if (offline) {
@@ -118,33 +118,48 @@ fun PerfilScreen(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
-        Image(
-            painter = painterResource(
-                if (usuario.esSupervisor)
-                    R.drawable.supervisor_demo
-                else R.drawable.buzo_demo
-            ),
-            contentDescription = "Foto de perfil",
-            modifier = Modifier
-                .size(110.dp)
-                .clip(CircleShape),
-            contentScale = ContentScale.Crop
-        )
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(18.dp)
+        ) {
+            Image(
+                painter = painterResource(
+                    if (usuario.esSupervisor)
+                        R.drawable.supervisor_demo
+                    else R.drawable.buzo_demo
+                ),
+                contentDescription = "Foto de perfil",
+                modifier = Modifier
+                    .size(96.dp)
+                    .clip(CircleShape),
+                contentScale = ContentScale.Crop
+            )
 
-        Text(
-            usuario.nombre,
-            style = MaterialTheme.typography.headlineSmall,
-            fontWeight = FontWeight.Bold
-        )
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
+                Text(
+                    usuario.nombre,
+                    style = MaterialTheme.typography.titleLarge,
+                    fontWeight = FontWeight.Bold
+                )
 
-        Text(usuario.rol)
+                Text(
+                    usuario.rol,
+                    color = Color(0xFF64748B)
+                )
+            }
+        }
 
         if (!usuario.esSupervisor) {
             Card(
                 modifier = Modifier.fillMaxWidth(),
+                elevation = CardDefaults.cardElevation(3.dp),
                 shape = RoundedCornerShape(16.dp),
                 colors = CardDefaults.cardColors(
-                    containerColor = colorEstado.copy(alpha = 0.09f)
+                    containerColor = Color.White
                 )
             ) {
                 Column(
@@ -175,12 +190,12 @@ fun PerfilScreen(
 
                     Text(
                         when (estado) {
-                            "Disponible" ->
+                            "ACTIVO" ->
                                 "Descanso de 24 horas cumplido."
-                            "En descanso" ->
+                            "EN DESCANSO" ->
                                 "Debe completar las 24 horas de descanso."
                             else ->
-                                "No existe historial verificable o conexion."
+                                "No Historial Verificable o Conexion"
                         },
                         color = colorEstado
                     )
@@ -215,31 +230,6 @@ fun PerfilScreen(
             LinearProgressIndicator(
                 modifier = Modifier.fillMaxWidth()
             )
-        }
-
-        if (!editando) {
-            Button(
-                enabled = !offline && !vm.cargando,
-                onClick = {
-                    nombre = usuario.nombre
-                    correo = usuario.correo
-                    telefono = usuario.telefono
-                    edad = usuario.edad.toString()
-                    peso = usuario.pesoKg.toString()
-                    altura = usuario.alturaCm.toString()
-                    examen = usuario.examenPreocupacionalVigente
-                    esfuerzo = usuario.testEsfuerzoVigente
-                    puntaje = usuario.puntajeEscuelaCalbuco.toString()
-                    errorLocal = null
-                    editando = true
-                },
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = colorBoton
-                ),
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Text("Editar perfil")
-            }
         }
 
         Row(
@@ -377,6 +367,17 @@ fun PerfilScreen(
                         Switch(
                             checked = examen,
                             enabled = habilitado,
+                                                        colors = SwitchDefaults.colors(
+                                checkedThumbColor = Color.White,
+                                checkedTrackColor = Color(0xFF16A34A),
+                                uncheckedThumbColor = Color.White,
+                                uncheckedTrackColor = Color(0xFFCBD5E1),
+                                disabledCheckedThumbColor = Color.White,
+                                disabledCheckedTrackColor = Color(0xFF16A34A),
+                                disabledUncheckedThumbColor = Color.White,
+                                disabledUncheckedTrackColor = Color(0xFFCBD5E1),
+                                disabledCheckedBorderColor = Color.Transparent
+                            ),
                             onCheckedChange = { examen = it }
                         )
                     }
@@ -391,10 +392,46 @@ fun PerfilScreen(
                         Switch(
                             checked = esfuerzo,
                             enabled = habilitado,
+                                                        colors = SwitchDefaults.colors(
+                                checkedThumbColor = Color.White,
+                                checkedTrackColor = Color(0xFF16A34A),
+                                uncheckedThumbColor = Color.White,
+                                uncheckedTrackColor = Color(0xFFCBD5E1),
+                                disabledCheckedThumbColor = Color.White,
+                                disabledCheckedTrackColor = Color(0xFF16A34A),
+                                disabledUncheckedThumbColor = Color.White,
+                                disabledUncheckedTrackColor = Color(0xFFCBD5E1),
+                                disabledCheckedBorderColor = Color.Transparent
+                            ),
                             onCheckedChange = { esfuerzo = it }
                         )
                     }
                 }
+            }
+        }
+
+        if (!editando) {
+            Button(
+                enabled = !offline && !vm.cargando,
+                onClick = {
+                    nombre = usuario.nombre
+                    correo = usuario.correo
+                    telefono = usuario.telefono
+                    edad = usuario.edad.toString()
+                    peso = usuario.pesoKg.toString()
+                    altura = usuario.alturaCm.toString()
+                    examen = usuario.examenPreocupacionalVigente
+                    esfuerzo = usuario.testEsfuerzoVigente
+                    puntaje = usuario.puntajeEscuelaCalbuco.toString()
+                    errorLocal = null
+                    editando = true
+                },
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = colorBoton
+                ),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Text("Editar perfil")
             }
         }
 

@@ -57,34 +57,37 @@ fun LoginScreen(
             ) {
 
                 Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.Center,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Image(
-                        painter = painterResource(id = R.drawable.aquachile_logo),
-                        contentDescription = "Logo AquaChile",
-                        contentScale = ContentScale.Crop,
-                        modifier = Modifier
-                            .size(52.dp)
-                            .clip(RoundedCornerShape(12.dp))
-                    )
-                    Spacer(modifier = Modifier.width(12.dp))
-                    Text(
-                        text = "AquaChile APP",
-                        color = AzulLogin,
-                        style = MaterialTheme.typography.headlineSmall,
-                        fontWeight = FontWeight.Bold
-                    )
-                }
+    modifier = Modifier.fillMaxWidth(),
+    verticalAlignment = Alignment.CenterVertically,
+    horizontalArrangement = Arrangement.Center
+) {
+    Image(
+        painter = painterResource(id = R.drawable.aquachile_logo),
+        contentDescription = "Logo AquaChile",
+        contentScale = ContentScale.Fit,
+        modifier = Modifier
+            .size(65.dp)
+            .clip(RoundedCornerShape(6.dp))
+    )
 
-                Text(
-                    text = "Iniciar sesión",
-                    color = Color(0xFF6B7280),
-                    style = MaterialTheme.typography.bodyMedium
-                )
+    Spacer(Modifier.width(12.dp))
 
-                Spacer(modifier = Modifier.height(4.dp))
+    Column {
+        Text(
+            text = "AquaChile APP",
+            color = AzulLogin,
+            style = MaterialTheme.typography.titleLarge,
+            fontWeight = FontWeight.Bold
+        )
+
+        Text(
+            text = "Iniciar sesi\u00f3n",
+            color = Color(0xFF64748B),
+            style = MaterialTheme.typography.bodyMedium
+        )
+    }
+}
+Spacer(modifier = Modifier.height(4.dp))
 
                 OutlinedTextField(
                     value = vm.usuario,
