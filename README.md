@@ -1,6 +1,6 @@
 # AquaCheck — AquaChile APP
 
-**Versión 1.0.0 | Entrega EFT | Android · Kotlin · Spring Boot · MySQL**
+**Versión 1.0.5 | Entrega EFT | Android · Kotlin · Spring Boot · MySQL**
 
 > **Caso académico:** AquaCheck Buceo / AquaChile APP  
 > **Asignatura:** Desarrollo de Aplicaciones Móviles  
@@ -14,7 +14,7 @@ El proyecto es un prototipo académico destinado exclusivamente a datos ficticio
 
 ## Descarga e instalación
 
-**Versión actual de la entrega: 1.0.0**
+**Versión actual de la entrega: 1.0.5**
 
 [**Descargar AquaCheck desde GitHub Releases**](https://github.com/buhduoc/AquaChile-APP/releases)
 
