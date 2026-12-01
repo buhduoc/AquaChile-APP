@@ -1,6 +1,6 @@
 # AquaCheck — AquaChile APP
 
-**Versión 1.0.0 | Android · Kotlin · Spring Boot · MySQL**
+**Versión 1.0.0 | Entrega EFT | Android · Kotlin · Spring Boot · MySQL**
 
 > **Caso académico:** AquaCheck Buceo / AquaChile APP  
 > **Asignatura:** Desarrollo de Aplicaciones Móviles  
@@ -14,14 +14,17 @@ El proyecto es un prototipo académico destinado exclusivamente a datos ficticio
 
 ## Descarga e instalación
 
-[**Descargar AquaCheck v1.0.0 (APK)**](https://github.com/buhduoc/AquaChile-APP/releases/tag/v1.0.0)
+**Versión actual de la entrega: 1.0.0**
 
-1. Abrir la Release y descargar `AquaChile-v1.0.0.apk` desde **Assets**.
-2. Abrir el archivo en un dispositivo Android 8.1 (API 27) o superior.
-3. Autorizar temporalmente la instalación desde el origen utilizado, si Android lo solicita.
-4. Instalar AquaCheck e iniciar sesión con una cuenta de demostración autorizada.
+[**Descargar AquaCheck desde GitHub Releases**](https://github.com/buhduoc/AquaChile-APP/releases)
 
-La APK está firmada y versionada (`versionCode = 1`, `versionName = 1.0.0`). No se necesita Android Studio para instalarla.
+1. Abrir GitHub Releases y seleccionar la versión correspondiente a la entrega.
+2. Descargar el archivo `.apk` desde **Assets**.
+3. Abrir el archivo en un dispositivo Android 8.1 (API 27) o superior.
+4. Autorizar temporalmente la instalación desde el origen utilizado, si Android lo solicita.
+5. Instalar AquaCheck e iniciar sesión con una cuenta de demostración autorizada.
+
+No se necesita Android Studio para instalar la aplicación.
 
 ## Servicios en línea
 
@@ -34,7 +37,7 @@ La APK está firmada y versionada (`versionCode = 1`, `versionName = 1.0.0`). No
 
 La APK utiliza el backend HTTPS desplegado en Railway. Spring Boot y MySQL funcionan en la nube, independientemente del computador del desarrollador. No es necesario iniciar Laragon ni un servidor local para utilizar esta versión.
 
-La disponibilidad depende de Internet, del estado de los servicios y del crédito o plan de Railway. Los volúmenes persistentes están destinados a conservar los datos de MySQL y las fotografías entre reinicios.
+La disponibilidad depende de Internet, del estado de los servicios y del crédito o plan de Railway. Los volúmenes persistentes están destinados a conservar los datos de MySQL y las fotografías entre reinicios; la persistencia de fotografías debe comprobarse en el despliegue final.
 
 ## Funcionalidades
 
@@ -50,6 +53,47 @@ La disponibilidad depende de Internet, del estado de los servicios y del crédit
 | Modo offline | Almacenamiento local de prechequeos y evidencias pendientes. |
 | Sincronización | Envío de registros pendientes cuando se recupera la conexión. |
 | Supervisión | Gestión de cuentas, solicitudes y prechequeos. |
+
+## Manual de usuario
+
+### Buzo
+
+1. Instalar la APK o ejecutar el módulo `app` desde Android Studio.
+2. Registrarse con datos ficticios, RUT chileno válido de demostración y teléfono con prefijo +569. Esperar aprobación del supervisor.
+3. Iniciar sesión y completar el perfil: datos personales, información biométrica y antecedentes simulados solicitados.
+4. Consultar disponibilidad y crear un prechequeo. Seleccionar centro, fecha, hora, supervisor, profundidad y buzo de emergencia distinto del principal.
+5. Completar antecedentes, AST, estado del puerto simulado, checklist de seguridad y evidencias. Adjuntar fotografía de equipo cuando corresponda.
+6. Revisar alertas y resultado preventivo. No interpretar un registro pendiente como aprobación.
+7. Consultar el historial propio y abrir el detalle para generar, guardar o compartir el PDF. La inclusión de fotografías depende de que estén accesibles localmente.
+8. Desde Inicio, abrir la tarjeta meteorológica, buscar una ciudad chilena, seleccionarla y consultar el pronóstico de siete días.
+
+### Supervisor
+
+1. Iniciar sesión con una cuenta de supervisor autorizada, proporcionada por el equipo por un canal privado.
+2. Revisar solicitudes y aprobar cuentas ficticias.
+3. Consultar prechequeos e historial según los permisos del perfil.
+4. Registrar o revisar bitácoras post-inmersión, asociando el buzo y la fecha y hora de término.
+5. Consultar disponibilidad de buzos y revisar los registros y alertas. La aprobación de una cuenta no equivale a una certificación profesional.
+
+### Reglas preventivas EFT
+
+| Regla | Comportamiento esperado |
+|---|---|
+| Profundidad | Rango de 1 a 40 m; tramos 1–10, 11–20, 21–30 y 31–40 m. |
+| Evidencia | Sobre 20 m se exige fotografía del equipo de seguridad. |
+| Buzo principal | Debe estar identificado, habilitado y contar con antecedentes simulados exigidos. |
+| Evaluación | Puntaje válido de 70 a 100; entre 70 y 84 genera advertencia. |
+| Emergencia | Buzo distinto del principal, habilitado y disponible. |
+| Descanso | Mínimo 24 horas desde el término de la última inmersión; se informa próxima disponibilidad. |
+| Historial | Si no se puede verificar, no se considera disponibilidad confirmada. |
+| Puerto | Estado cerrado o desconocido bloquea la evaluación favorable. El estado es simulado. |
+| Documentos | AST y antecedentes médicos simulados vigentes. |
+| Checklist | Condiciones ambientales, señalización, equipos, compresores, oxígeno, emergencia y observaciones. |
+| Resultado | Aprobado para revisión, observado o bloqueado; no es autorización real. |
+
+### PDF
+
+Desde el detalle del historial se puede generar un informe con identificación de la faena, profundidad, buzos, checklist, alertas, observaciones, evidencias disponibles y estado del registro. Usar las opciones de guardar o compartir del sistema Android. Las fotografías remotas no disponibles localmente pueden no aparecer en el PDF.
 
 ## Arquitectura
 
@@ -82,11 +126,30 @@ flowchart TD
 | Coil | Docker, Railway |
 | JUnit, MockK, JaCoCo, Compose UI Test | Git, GitHub |
 
+## Componentes de código
+
+- `app/src/main/java/com/duoc/aquachileapp/ui`: pantallas y componentes Compose.
+- `viewmodel`: estado y acciones de interfaz; `repository`: acceso a servicios y datos.
+- `data/Remote`: contratos Retrofit, DTO y clientes HTTP.
+- `domain`: reglas de negocio y validaciones; `util`: utilidades, incluida generación PDF.
+- `AquaCheck-Backend/src/main`: controladores, servicios, repositorios JPA, modelos, DTO y seguridad.
+- `app/src/test`, `app/src/androidTest` y `AquaCheck-Backend/src/test`: pruebas automatizadas.
+
 ## Modo offline y sincronización
 
 Room permite conservar registros localmente. WorkManager procesa la cola persistente cuando existe conectividad y una sesión válida. La interfaz distingue el modo offline y los registros pendientes de sincronización de los registros sincronizados.
 
 Las evaluaciones locales no representan una aprobación definitiva. El flujo de sincronización utiliza identificadores UUID para reducir duplicados y conserva los registros pendientes cuando se producen errores recuperables. Las fotografías se envían al backend como parte del proceso.
+
+### Comprobación manual del modo offline
+
+1. Iniciar sesión con conexión y cargar los datos necesarios.
+2. Desactivar Wi-Fi y datos del emulador o dispositivo.
+3. Crear un registro local y comprobar el indicador Modo Offline y estado pendiente.
+4. Cerrar y volver a abrir la aplicación para comprobar persistencia local.
+5. Recuperar Internet y mantener una sesión válida. Consultar el estado del registro y comprobar en el servidor si se sincronizó.
+
+Un registro bloqueado o rechazado por el servidor no debe tratarse como aprobado. La sincronización completa, incluyendo fotografías y revalidación de registros históricos, requiere comprobación de extremo a extremo; los tests unitarios no certifican ese comportamiento.
 
 ## API externa: Open-Meteo
 
@@ -178,6 +241,17 @@ Desde la raíz del repositorio, compilar Android contra el backend local del emu
 
 La conexión HTTP local requiere que la configuración de seguridad de red de la variante utilizada permita tráfico sin cifrar. En un dispositivo físico, `10.0.2.2` no apunta al computador: utilizar la dirección de red correspondiente y configurar el acceso local. Para distribución se recomienda HTTPS.
 
+### Ejecutar en otro computador
+
+1. Instalar o abrir Android Studio. En SDK Manager instalar Android SDK Platform 36, Platform Tools y Android Emulator.
+2. En Device Manager crear un dispositivo virtual (por ejemplo Pixel 7 Pro), con imagen Android 15 (API 35). No se necesita el mismo nombre de emulador del equipo original.
+3. Clonar el repositorio o descargar el ZIP de la rama `main` después de fusionar la entrega. Extraerlo y abrir la carpeta que contiene `settings.gradle.kts` y `app/`.
+4. En Settings > Build, Execution, Deployment > Build Tools > Gradle seleccionar un JDK compatible con el proyecto (Java 17 para el toolchain). Dejar que Android Studio genere `local.properties` con el SDK de ese computador.
+5. Esperar Gradle Sync. Iniciar el emulador y seleccionar `app` y Run.
+6. Verificar conexión a Internet y abrir Swagger de Railway. Iniciar sesión con una cuenta de demostración autorizada.
+
+No copiar `local.properties`, cachés Gradle, claves de firma ni credenciales desde otro computador. La primera compilación puede tardar por la descarga de dependencias. Para ejecutar únicamente la app contra Railway no se necesita iniciar Spring Boot ni MySQL local.
+
 ## Pruebas automatizadas
 
 Ejecutar desde la raíz del repositorio:
@@ -199,7 +273,66 @@ Ejecutar desde la raíz del repositorio:
 | JaCoCo | `app/build/reports/jacoco/jacocoDebugReport/html/index.html` |
 | Compose UI | `app/build/reports/androidTests/connected/debug/index.html` |
 
-Las pruebas instrumentadas se ejecutaron en un emulador Android 15. Las capturas de los resultados y de las funcionalidades están disponibles en [`evidencias/`](evidencias/).
+Las pruebas instrumentadas se ejecutaron en un emulador Android 15. Las capturas de las pruebas sirven como evidencia de los resultados.
+
+### Ejecutar pruebas del backend (sin MySQL)
+
+Desde la raíz, en PowerShell:
+
+```powershell
+cd AquaCheck-Backend
+.\gradlew.bat clean test bootJar
+cd ..
+```
+
+El test `contextLoads()` utiliza el perfil `test`, H2 en memoria y un secreto JWT Base64 ficticio definido en `src/test/resources/application-test.properties`. No requiere credenciales de Railway ni modifica la base de datos de producción. Comprueba el arranque del contexto Spring, no la totalidad de endpoints ni la compatibilidad integral con MySQL.
+
+Reporte: `AquaCheck-Backend/build/reports/tests/test/index.html`.
+
+### Ejecutar una clase de pruebas específica
+
+```powershell
+.\gradlew.bat :app:testDebugUnitTest --tests "*WeatherViewModelAvanzadoTest"
+.\gradlew.bat :app:testDebugUnitTest --tests "*GeocodingRepositoryTest"
+```
+
+### Resultados registrados el 30 de noviembre de 2026
+
+| Prueba | Aprobadas | Fallidas |
+|---|---:|---:|
+| Android JUnit / MockK | 120 | 0 |
+| Compose UI (Android 15) | 2 | 0 |
+| Spring Boot / H2 | 1 | 0 |
+| Total | 123 | 0 |
+
+Las 120 pruebas unitarias Android registraron además cero errores y cero omitidas. Las pruebas de interfaz incluyen el flujo de formulario, alerta y bloqueo crítico. Los resultados corresponden a las ejecuciones locales registradas.
+
+| Paquete | Instrucciones | Ramas | Líneas |
+|---|---:|---:|---:|
+| ViewModel | 94,46 % (9178/9716) | 78,60 % (683/869) | 94,61 % (1422/1503) |
+| Repository | 100 % (214/214) | 100 % (2/2) | 100 % (53/53) |
+| Ambos, instrucciones ponderadas | 94,58 % (9392/9930) | — | — |
+
+JaCoCo muestra porcentajes enteros en su tabla; los decimales anteriores se calculan a partir de los contadores. Se supera el 90 % de instrucciones en ambos paquetes; esto no significa 100 % de cobertura de ramas o de toda la aplicación.
+
+Abrir informes específicos desde PowerShell:
+
+```powershell
+Invoke-Item .\app\build\reports\jacoco\jacocoDebugReport\html\com.duoc.aquachileapp.viewmodel\index.html
+Invoke-Item .\app\build\reports\jacoco\jacocoDebugReport\html\com.duoc.aquachileapp.repository\index.html
+```
+
+### Solución de problemas frecuentes
+
+| Problema | Acción |
+|---|---|
+| SDK o JDK no encontrado | Revisar SDK Manager, Gradle JDK y toolchain Java 17. |
+| No se encuentra `gradlew.bat` | Entrar en la raíz del proyecto correspondiente (Android o backend). |
+| Compose UI Test falla por proceso de instrumentación | Reiniciar el emulador, ejecutar `gradlew.bat --stop`, `gradlew.bat clean` y repetir el test; regenerar JaCoCo después. |
+| No se genera JaCoCo | Ejecutar primero todas las pruebas unitarias y luego `:app:jacocoDebugReport`. |
+| Error JWT en pruebas Spring | Verificar perfil `test` y secreto ficticio Base64 de los recursos de test. |
+| Login o conexión falla | Revisar Internet, Swagger, disponibilidad y crédito de Railway; verificar aprobación de cuenta. |
+| No se instala APK | Revisar versión Android, permisos de instalación y firma; no desinstalar sin respaldar registros locales. |
 
 ## Seguridad y alcance
 
