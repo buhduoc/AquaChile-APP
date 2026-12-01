@@ -37,6 +37,21 @@ public class UsuarioService {
     // Crear
     public Usuario registrar(Usuario usuario) {
 
+        if (!rutValido(usuario.getRut())) {
+            throw new org.springframework.web.server.ResponseStatusException(
+                org.springframework.http.HttpStatus.BAD_REQUEST,
+                "RUT chileno invalido"
+            );
+        }
+
+        if (usuario.getTelefono() == null ||
+            !usuario.getTelefono().matches("\\+569[0-9]{8}")) {
+            throw new org.springframework.web.server.ResponseStatusException(
+                org.springframework.http.HttpStatus.BAD_REQUEST,
+                "Telefono invalido. Formato requerido: +569XXXXXXXX"
+            );
+        }
+
         // El ID lo genera MySQL
         usuario.setId(null);
 
@@ -125,5 +140,38 @@ public class UsuarioService {
         }
 
         return texto.replace(".","");
+    }
+
+    private boolean rutValido(String valor) {
+        if (valor == null) return false;
+
+        String rut = valor.toUpperCase()
+            .replace(".", "")
+            .replace("-", "")
+            .trim();
+
+        if (!rut.matches("[0-9]{7,8}[0-9K]")) {
+            return false;
+        }
+
+        String cuerpo = rut.substring(0, rut.length() - 1);
+
+        if (Long.parseLong(cuerpo) == 0L) return false;
+
+        int suma = 0;
+        int factor = 2;
+
+        for (int i = cuerpo.length() - 1; i >= 0; i--) {
+            suma += Character.digit(cuerpo.charAt(i), 10) * factor;
+            factor = factor == 7 ? 2 : factor + 1;
+        }
+
+        int resultado = 11 - suma % 11;
+
+        char esperado = resultado == 11 ? '0'
+            : resultado == 10 ? 'K'
+            : Character.forDigit(resultado, 10);
+
+        return rut.charAt(rut.length() - 1) == esperado;
     }
 }

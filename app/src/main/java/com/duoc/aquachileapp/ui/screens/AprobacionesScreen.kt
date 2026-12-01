@@ -302,7 +302,7 @@ fun AprobacionesScreen(
                                             modifier = Modifier.padding(top = 4.dp)
                                         ) {
                                             Surface(
-                                                color = if (cuenta.rol.contains("Supervisor", ignoreCase = true)) Color(0xFFEEF2FF) else Color(0xFFE0F2FE),
+                                                color = if (cuenta.rol.contains("Supervisor", ignoreCase = true)) Color(0xFFEDF2F5) else Color(0xFFE0F2FE),
                                                 shape = RoundedCornerShape(6.dp)
                                             ) {
                                                 Text(

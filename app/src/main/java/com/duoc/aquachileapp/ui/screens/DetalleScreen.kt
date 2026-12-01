@@ -882,48 +882,63 @@ fun DetalleScreen(
     }
 
     if (mostrarModalValidacion && preChequeo != null) {
+
         val valRes = preChequeo.validacion
+        val estadoSync = vm.estadoPorId(id)
+        val resultado = preChequeo.resultado.toString().uppercase()
+
+        val estado = when {
+            valRes.estaBloqueado ||
+                resultado.contains("BLOQUEADO") -> "BLOQUEADO"
+
+            estadoSync != "SINCRONIZADO" -> "PENDIENTE"
+
+            resultado.replace("_", " ") == "APROBADO PARA REVISION" &&
+                valRes.advertencias.isEmpty() -> "CORRECTO"
+
+            else -> "PENDIENTE"
+        }
+
+        val colorEstado = when (estado) {
+            "CORRECTO" -> Color(0xFF047857)
+            "BLOQUEADO" -> Color(0xFFB91C1C)
+            else -> Color(0xFFB45309)
+        }
+
+        val fondoEstado = when (estado) {
+            "CORRECTO" -> Color(0xFFD1FAE5)
+            "BLOQUEADO" -> Color(0xFFFEE2E2)
+            else -> Color(0xFFFEF3C7)
+        }
 
         AlertDialog(
-            onDismissRequest = { mostrarModalValidacion = false },
+            containerColor = Color.White,
+            tonalElevation = 0.dp,
+            shape = RoundedCornerShape(22.dp),
+            onDismissRequest = {
+                mostrarModalValidacion = false
+            },
             title = {
-                Text("Validación de Seguridad", fontWeight = FontWeight.Bold)
+                Text(
+                    text = "Validacion de Seguridad",
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 20.sp,
+                    color = TextoOscuro,
+                    modifier = Modifier.fillMaxWidth(),
+                    textAlign = androidx.compose.ui.text.style.TextAlign.Center
+                )
             },
             text = {
                 Column(
-                    modifier = Modifier.verticalScroll(rememberScrollState()),
-                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                    modifier = Modifier.verticalScroll(
+                        rememberScrollState()
+                    ),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                    val estadoSync = vm.estadoPorId(id)
-                    Text("Evaluación preventiva local", fontWeight = FontWeight.Bold, color = TextoOscuro)
-                    Text(
-                        text = when (estadoSync) {
-                            "SINCRONIZADO" -> "Registro sincronizado"
-                            "ERROR" -> "Pendiente de sincronizar (error)"
-                            "SINCRONIZANDO" -> "Sincronización en curso"
-                            "PENDIENTE" -> "Pendiente de sincronizar"
-                            else -> "Sincronización no confirmada"
-                        },
-                        fontSize = 12.sp,
-                        color = TextoSuave
-                    )
+
                     Surface(
-                        color = Color(0xFFFEE2E2),
-                        shape = RoundedCornerShape(12.dp),
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                Icon(Icons.Default.Lock, contentDescription = null, tint = Color(0xFF991B1B))
-                                Spacer(Modifier.width(8.dp))
-                                Text("Aprobación definitiva bloqueada", fontWeight = FontWeight.Bold, color = Color(0xFF991B1B), fontSize = 13.sp)
-                            }
-                            Text("Este resultado no constituye una autorización de zarpe ni de buceo. Datos de salud ficticios: solo demostración.", fontSize = 12.sp, color = Color(0xFF991B1B))
-                        }
-                    }
-                    Surface(
-                        color = valRes.semaforo.color.copy(alpha = 0.15f),
-                        shape = RoundedCornerShape(12.dp),
+                        color = fondoEstado,
+                        shape = RoundedCornerShape(10.dp),
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Row(
@@ -932,42 +947,165 @@ fun DetalleScreen(
                             horizontalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
                             Icon(
-                                imageVector = if (valRes.estaBloqueado) Icons.Default.Lock else Icons.Default.CheckCircle,
+                                imageVector = when (estado) {
+                                    "CORRECTO" -> Icons.Default.CheckCircle
+                                    "BLOQUEADO" -> Icons.Default.Lock
+                                    else -> Icons.Default.Warning
+                                },
                                 contentDescription = null,
-                                tint = valRes.semaforo.color
+                                tint = colorEstado,
+                                modifier = Modifier.size(20.dp)
                             )
+
                             Text(
-                                text = valRes.semaforo.titulo,
-                                color = valRes.semaforo.color,
+                                text = estado,
+                                color = colorEstado,
                                 fontWeight = FontWeight.Bold,
-                                fontSize = 13.sp
+                                fontSize = 14.sp
                             )
                         }
                     }
 
-                    Text("• IMC: ${valRes.imc} kg/m² (${valRes.imcCategoria})", fontSize = 13.sp, color = TextoOscuro)
-                    Text("• Edad: ${preChequeo.edad} años | Test Esfuerzo: ${if (preChequeo.testEsfuerzoVigente) "Vigente" else "No Vigente / Pendiente"}", fontSize = 13.sp, color = TextoOscuro)
-                    Text("• Examen Preocupacional: ${if (preChequeo.examenPreocupacionalVigente) "Vigente" else "Vencido"}", fontSize = 13.sp, color = TextoOscuro)
-                    Text("• Escuela de Buceo Calbuco: ${preChequeo.puntajeEscuelaCalbuco}/100 pts", fontSize = 13.sp, color = TextoOscuro)
+                    Surface(
+                        color = Color(0xFFF8FAFC),
+                        shape = RoundedCornerShape(10.dp),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(12.dp),
+                            verticalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            Text(
+                                "Informacion de seguridad",
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 13.sp,
+                                color = TextoOscuro
+                            )
+
+                            Text(
+                                "Evaluacion academica preventiva. No constituye una autorizacion de zarpe ni de inmersion.",
+                                fontSize = 12.sp,
+                                color = TextoSuave
+                            )
+
+                            Text(
+                                text = when (estadoSync) {
+                                    "SINCRONIZADO" -> "Registro sincronizado"
+                                    "SINCRONIZANDO" -> "Sincronizacion en curso"
+                                    "ERROR" -> "Error de sincronizacion"
+                                    else -> "Pendiente de sincronizar"
+                                },
+                                fontSize = 11.sp,
+                                color = TextoSuave
+                            )
+                        }
+                    }
+
+                    Text(
+                        androidx.compose.ui.text.buildAnnotatedString {
+                pushStyle(androidx.compose.ui.text.SpanStyle(fontWeight = FontWeight.Bold))
+                append("IMC: ")
+                pop()
+                append("${valRes.imc} kg/m2 (${valRes.imcCategoria})")
+            },
+                        fontSize = 13.sp,
+                        color = TextoOscuro
+                    )
+
+                    Text(
+                        androidx.compose.ui.text.buildAnnotatedString {
+                pushStyle(androidx.compose.ui.text.SpanStyle(fontWeight = FontWeight.Bold))
+                append("Edad: ")
+                pop()
+                append("${preChequeo.edad} anios")
+            },
+                        fontSize = 13.sp,
+                        color = TextoOscuro
+                    )
+
+                    Text(
+                        androidx.compose.ui.text.buildAnnotatedString {
+                pushStyle(androidx.compose.ui.text.SpanStyle(fontWeight = FontWeight.Bold))
+                append("Test de esfuerzo: ")
+                pop()
+                append("${if (preChequeo.testEsfuerzoVigente) "Vigente" else "Pendiente"}")
+            },
+                        fontSize = 13.sp,
+                        color = TextoOscuro
+                    )
+
+                    Text(
+                        androidx.compose.ui.text.buildAnnotatedString {
+                pushStyle(androidx.compose.ui.text.SpanStyle(fontWeight = FontWeight.Bold))
+                append("Examen preocupacional: ")
+                pop()
+                append("${if (preChequeo.examenPreocupacionalVigente) "Vigente" else "No vigente"}")
+            },
+                        fontSize = 13.sp,
+                        color = TextoOscuro
+                    )
+
+                    Text(
+                        androidx.compose.ui.text.buildAnnotatedString {
+                pushStyle(androidx.compose.ui.text.SpanStyle(fontWeight = FontWeight.Bold))
+                append("Escuela de Buceo Calbuco: ")
+                pop()
+                append("${preChequeo.puntajeEscuelaCalbuco}/100 pts")
+            },
+                        fontSize = 13.sp,
+                        color = TextoOscuro
+                    )
 
                     if (valRes.motivosBloqueo.isNotEmpty()) {
-                        Text("Motivos de Bloqueo:", fontWeight = FontWeight.Bold, color = Color(0xFFDC2626), fontSize = 13.sp)
+                        HorizontalDivider()
+
+                        Text(
+                            "Motivos de bloqueo",
+                            fontWeight = FontWeight.Bold,
+                            color = TextoOscuro,
+                            fontSize = 13.sp
+                        )
+
                         valRes.motivosBloqueo.forEach { motivo ->
-                            Text("⛔ $motivo", color = Color(0xFF991B1B), fontSize = 12.sp)
+                            Text(
+                                "- $motivo",
+                                fontSize = 12.sp,
+                                color = TextoOscuro
+                            )
                         }
                     }
 
                     if (valRes.advertencias.isNotEmpty()) {
-                        Text("Advertencias:", fontWeight = FontWeight.Bold, color = Color(0xFFD97706), fontSize = 13.sp)
-                        valRes.advertencias.forEach { adv ->
-                            Text("⚠️ $adv", color = Color(0xFFB45309), fontSize = 12.sp)
+                        HorizontalDivider()
+
+                        Text(
+                            "Advertencias",
+                            fontWeight = FontWeight.Bold,
+                            color = TextoOscuro,
+                            fontSize = 13.sp
+                        )
+
+                        valRes.advertencias.forEach { advertencia ->
+                            Text(
+                                "- $advertencia",
+                                fontSize = 12.sp,
+                                color = TextoOscuro
+                            )
                         }
                     }
                 }
             },
             confirmButton = {
-                Button(onClick = { mostrarModalValidacion = false }) {
-                    Text("Cerrar")
+                Button(
+                    onClick = {
+                        mostrarModalValidacion = false
+                    },
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = Morado
+                    ),
+                    shape = RoundedCornerShape(24.dp)
+                ) {
+                    Text("Cerrar", color = Color.White)
                 }
             }
         )

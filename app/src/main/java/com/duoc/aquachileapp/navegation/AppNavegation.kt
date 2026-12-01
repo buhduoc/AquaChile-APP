@@ -219,6 +219,52 @@ fun AppNavigation(
                                 fontWeight = FontWeight.SemiBold
                             )
                         },
+                        actions = {
+                            if (rutaActual?.startsWith("prechequeo") == true) {
+
+                                val bloqueado =
+                                    sinInternet || nuevo.bloqueadoEft
+
+                                val observado =
+                                    nuevo.evaluacionEft.advertencias.isNotEmpty() ||
+                                    nuevo.validacion.advertencias.isNotEmpty()
+
+                                val estado = when {
+                                    bloqueado -> "BLOQUEADO"
+                                    observado -> "OBSERVADO"
+                                    else -> "CORRECTO"
+                                }
+
+                                val fondo = when {
+                                    bloqueado -> Color(0xFFFEE2E2)
+                                    observado -> Color(0xFFFEF3C7)
+                                    else -> Color(0xFFDCFCE7)
+                                }
+
+                                val color = when {
+                                    bloqueado -> Color(0xFFB91C1C)
+                                    observado -> Color(0xFF92400E)
+                                    else -> Color(0xFF166534)
+                                }
+
+                                Surface(
+                                    modifier = Modifier.padding(end = 12.dp),
+                                    shape = RoundedCornerShape(10.dp),
+                                    color = fondo
+                                ) {
+                                    Text(
+                                        text = estado,
+                                        modifier = Modifier.padding(
+                                            horizontal = 10.dp,
+                                            vertical = 7.dp
+                                        ),
+                                        fontSize = 10.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = color
+                                    )
+                                }
+                            }
+                        },
                         navigationIcon = {
 
                             IconButton(

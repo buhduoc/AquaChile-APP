@@ -38,7 +38,10 @@ data class InfoClima(
     val temperatura: String,
     val condicion: String,
     val maxMin: String,
-    val gradientColors: List<Color>
+    val codigo: Int?,
+    val noche: Boolean,
+    val offline: Boolean,
+    val sensacion: String
 )
 
 @Composable
@@ -55,132 +58,62 @@ fun HomeScreen(
     val pendientes = cuentas.pendientes.size
 
     val weatherVm: WeatherViewModel = viewModel()
-    var ciudadIndex by rememberSaveable { mutableStateOf(0) }
-    var mostrarDialogoClima by rememberSaveable { mutableStateOf(false) }
 
-    val ciudadesClima = listOf(
-
-        InfoClima(
-            ciudad = "Centro Puerto Montt",
-            temperatura = "",
-            condicion = "",
-            maxMin = "",
-            gradientColors = listOf(
-                Color(0xFF45698F),
-                Color(0xFF162A3A)
-            )
-        ),
-
-        InfoClima(
-            ciudad = "Centro Osorno",
-            temperatura = "",
-            condicion = "",
-            maxMin = "",
-            gradientColors = listOf(
-                Color(0xFF4F8DD6),
-                Color(0xFF214B72)
-            )
-        ),
-
-        InfoClima(
-            ciudad = "Centro Calbuco",
-            temperatura = "",
-            condicion = "",
-            maxMin = "",
-            gradientColors = listOf(
-                Color(0xFF23525D),
-                Color(0xFF142D35)
-            )
-        )
-    )
-
-    val ciudadSeleccionada =
-        ciudadesClima.getOrElse(ciudadIndex) {
-            ciudadesClima.first()
-        }
-
-
-    LaunchedEffect(
-        ciudadSeleccionada.ciudad
-    ) {
-        weatherVm.cargarClima(
-            ciudadSeleccionada.ciudad
-        )
+    var mostrarDialogoClima by rememberSaveable {
+        mutableStateOf(false)
     }
 
+    LaunchedEffect(sinInternet) {
+        if (!sinInternet) {
+            weatherVm.actualizarClima()
+        }
+    }
 
+    val datosApi = weatherVm.clima
 
-    val datosApi =
-        weatherVm.clima
+    val maxima = datosApi?.daily?.maxima?.firstOrNull()
+    val minima = datosApi?.daily?.minima?.firstOrNull()
 
-    val maxima =
-        datosApi
-            ?.daily
-            ?.maxima
-            ?.firstOrNull()
+    val climaActual = InfoClima(
+        ciudad = weatherVm.ciudad,
 
-    val minima =
-        datosApi
-            ?.daily
-            ?.minima
-            ?.firstOrNull()
+        temperatura = if (sinInternet) {
+            "--"
+        } else {
+            datosApi?.current?.temperatura?.let {
+                "${it.toInt()}\u00b0"
+            } ?: "--"
+        },
 
+        condicion = when {
+            sinInternet -> "Sin conexion"
+            weatherVm.cargando -> "Actualizando clima..."
+            weatherVm.error != null -> "Clima no disponible"
+            else -> weatherVm.descripcion(
+                datosApi?.current?.weatherCode
+            )
+        },
 
-    val climaActual =
-        ciudadSeleccionada.copy(
+        maxMin = if (sinInternet) {
+            "Modo Offline"
+        } else {
+            "Max: ${maxima?.toInt() ?: "--"}\u00b0  Min: ${minima?.toInt() ?: "--"}\u00b0"
+        },
 
-            temperatura =
-                datosApi
-                    ?.current
-                    ?.temperatura
-                    ?.let {
-                        "${it.toInt()}°"
-                    }
-                    ?: "--°",
-
-            condicion =
-                weatherVm.descripcion(
-                    datosApi
-                        ?.current
-                        ?.weatherCode
-                ),
-
-            maxMin =
-                "H: ${
-                    maxima?.toInt() ?: "--"
-                }°  L: ${
-                    minima?.toInt() ?: "--"
-                }°"
-        )
+        codigo = if (sinInternet) null else datosApi?.current?.weatherCode,
+        noche = datosApi?.current?.esDia == 0,
+        offline = sinInternet,
+        sensacion = if (sinInternet) "--" else
+            datosApi?.current?.sensacion?.let {
+                "${it.toInt()}\u00b0"
+            } ?: "--"
+    )
 
     if (mostrarDialogoClima) {
-        AlertDialog(
-            onDismissRequest = { mostrarDialogoClima = false },
-            title = { Text("Seleccionar Centro") },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    ciudadesClima.forEachIndexed { index, info ->
-                        OutlinedButton(
-                            onClick = {
-                                ciudadIndex = index
-                                mostrarDialogoClima = false
-                            },
-                            modifier = Modifier.fillMaxWidth(),
-                            shape = RoundedCornerShape(12.dp)
-                        ) {
-                            Text(
-                                text = info.ciudad,
-                                fontWeight = FontWeight.Medium,
-                                modifier = Modifier.padding(vertical = 4.dp)
-                            )
-                        }
-                    }
-                }
-            },
-            confirmButton = {
-                TextButton(onClick = { mostrarDialogoClima = false }) {
-                    Text("Cancelar")
-                }
+        VentanaClima(
+            vm = weatherVm,
+            onCerrar = {
+                mostrarDialogoClima = false
             }
         )
     }
@@ -301,56 +234,81 @@ private fun TarjetaClima(
     Card(
         modifier = Modifier
             .fillMaxWidth()
-            .height(95.dp)
+            .height(148.dp)
             .clickable(onClick = onClick),
         shape = RoundedCornerShape(18.dp),
         elevation = CardDefaults.cardElevation(defaultElevation = 4.dp)
     ) {
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .background(Brush.linearGradient(if (recordarSinInternet()) listOf(Color(0xFF475569), Color(0xFF64748B)) else info.gradientColors))
-                .padding(horizontal = 16.dp, vertical = 12.dp)
-        ) {
+        Box(modifier = Modifier.fillMaxSize()) {
+
+            com.duoc.aquachileapp.ui.components.FondoMeteorologico(
+                codigo = info.codigo,
+                noche = info.noche,
+                offline = info.offline,
+                modifier = Modifier.matchParentSize()
+            )
+
             Row(
-                modifier = Modifier.fillMaxSize(),
-                horizontalArrangement = Arrangement.SpaceBetween,
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(horizontal = 16.dp, vertical = 12.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Column(
+                    modifier = Modifier.weight(1f)
+                ) {
                     Text(
-                        text = info.ciudad,
+                        info.ciudad,
                         color = Color.White,
                         fontSize = 15.sp,
                         fontWeight = FontWeight.Bold
                     )
+
                     Text(
-                        text = info.condicion,
-                        color = Color.White.copy(alpha = 0.9f),
+                        info.temperatura,
+                        color = Color.White,
+                        fontSize = 36.sp,
+                        fontWeight = FontWeight.Light
+                    )
+
+                    Text(
+                        info.condicion,
+                        color = Color.White,
                         fontSize = 13.sp,
                         fontWeight = FontWeight.Medium
                     )
+
                     Text(
-                        text = "Toque para seleccionar clima",
-                        color = Color.White.copy(alpha = 0.7f),
-                        fontSize = 10.sp
+                        "Sensaci\u00f3n ${info.sensacion}",
+                        color = Color.White.copy(alpha = 0.9f),
+                        fontSize = 12.sp
+                    )
+
+                    Spacer(Modifier.height(5.dp))
+
+                    Text(
+                        info.maxMin,
+                        color = Color.White,
+                        fontSize = 11.sp
                     )
                 }
 
                 Column(
-                    horizontalAlignment = Alignment.End,
-                    verticalArrangement = Arrangement.spacedBy(2.dp)
+                    horizontalAlignment = Alignment.CenterHorizontally
                 ) {
                     Text(
-                        text = info.temperatura,
-                        color = Color.White,
-                        fontSize = 32.sp,
-                        fontWeight = FontWeight.Light
+                        com.duoc.aquachileapp.ui.components.emojiClima(
+                            info.codigo,
+                            info.noche,
+                            info.offline
+                        ),
+                        fontSize = 54.sp
                     )
+
                     Text(
-                        text = info.maxMin,
-                        color = Color.White.copy(alpha = 0.9f),
-                        fontSize = 11.sp
+                        "Ver pron\u00f3stico",
+                        color = Color.White,
+                        fontSize = 10.sp
                     )
                 }
             }
@@ -367,6 +325,16 @@ private fun Contador(
 ) {
     val porcentaje = if (total == 0) 0 else cantidad * 100 / total
 
+    val offline = recordarSinInternet()
+
+    val fondo = Brush.horizontalGradient(
+        if (offline) {
+            listOf(Color(0xFF475569), Color(0xFF94A3B8))
+        } else {
+            listOf(Color(0xFF243440), Color(0xFF496879))
+        }
+    )
+
     Card(
         modifier = modifier
             .width(220.dp)
@@ -377,6 +345,7 @@ private fun Contador(
         Column(
             modifier = Modifier
                 .fillMaxSize()
+                .background(fondo)
                 .padding(horizontal = 16.dp, vertical = 14.dp),
             verticalArrangement = Arrangement.SpaceBetween
         ) {

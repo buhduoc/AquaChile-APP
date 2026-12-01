@@ -360,7 +360,7 @@ fun DialogoComparacionLineaBase(
                         verticalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
                         Surface(
-                            color = Color(0xFFEEF2FF),
+                            color = Color(0xFFEDF2F5),
                             shape = RoundedCornerShape(8.dp)
                         ) {
                             Text(

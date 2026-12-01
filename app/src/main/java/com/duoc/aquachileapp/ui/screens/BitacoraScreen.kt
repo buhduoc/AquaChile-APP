@@ -32,6 +32,13 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.VisualTransformation
+import androidx.compose.ui.text.input.TransformedText
+import androidx.compose.ui.text.input.OffsetMapping
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
@@ -73,6 +80,41 @@ fun BitacoraScreen(
     var selectorAbierto by remember {
         mutableStateOf(false)
     }
+
+    var busquedaBitacora by remember { mutableStateOf("") }
+    var filtroBitacora by remember { mutableStateOf("Últimos") }
+    var menuFiltroAbierto by remember { mutableStateOf(false) }
+
+    val opcionesFiltro = listOf(
+        "Últimos", "Antiguos", "Revisados", "Alerta", "Pendientes"
+    )
+
+    val registrosFiltrados = vm.registrosBitacora
+        .filter { bit ->
+            bit.buzo.contains(busquedaBitacora.trim(), ignoreCase = true)
+        }
+        .filter { bit ->
+            when (filtroBitacora) {
+                "Revisados" -> bit.estadoRevision == "REVISADA"
+                "Alerta" -> bit.tieneAlerta
+                "Pendientes" -> bit.estadoRevision != "REVISADA"
+                else -> true
+            }
+        }
+        .sortedWith(
+            compareBy<com.duoc.aquachileapp.model.BitacoraPostInmersion> {
+                runCatching {
+                    java.time.LocalDateTime.parse(
+                        it.fechaHora,
+                        java.time.format.DateTimeFormatter.ofPattern("dd-MM-yyyy HH:mm")
+                    )
+                }.getOrDefault(java.time.LocalDateTime.MIN)
+            }.thenBy { it.id }
+        )
+        .let {
+            if (filtroBitacora == "Antiguos") it
+            else it.reversed()
+        }
 
     val scrollBitacora = rememberScrollState()
     val scopeBitacora = rememberCoroutineScope()
@@ -187,13 +229,60 @@ fun BitacoraScreen(
                 }
             }
 
-            Campo(
-                valor = vm.fechaFinInmersion,
-                alCambiar = {
-                    vm.fechaFinInmersion = it
-                },
-                etiqueta = "Termino: dd-MM-yyyy HH:mm"
-            )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                val fecha = vm.fechaFinInmersion
+                    .substringBefore(" ")
+
+                val hora = vm.fechaFinInmersion
+                    .substringAfter(" ", "")
+
+                OutlinedTextField(
+                    value = fecha.filter { it.isDigit() },
+                    onValueChange = { entrada ->
+                        val digitos = entrada.filter { it.isDigit() }.take(8)
+                        val formateada = buildString {
+                            digitos.forEachIndexed { i, c ->
+                                if (i == 2 || i == 4) append("-")
+                                append(c)
+                            }
+                        }
+                        vm.fechaFinInmersion = "$formateada $hora"
+                    },
+                    label = { Text("Fecha") },
+                    placeholder = { Text("dd-MM-yyyy") },
+                    keyboardOptions = KeyboardOptions(
+                        keyboardType = KeyboardType.Number
+                    ),
+                    visualTransformation = FormatoBitacora(listOf(2, 4), '-'),
+                    singleLine = true,
+                    shape = RoundedCornerShape(12.dp),
+                    modifier = Modifier.weight(1.2f)
+                )
+
+                OutlinedTextField(
+                    value = hora.filter { it.isDigit() },
+                    onValueChange = { entrada ->
+                        val digitos = entrada.filter { it.isDigit() }.take(4)
+                        val formateada = if (digitos.length > 2) {
+                            digitos.take(2) + ":" + digitos.drop(2)
+                        } else digitos
+
+                        vm.fechaFinInmersion = "$fecha $formateada"
+                    },
+                    label = { Text("Hora") },
+                    placeholder = { Text("HH:mm") },
+                    keyboardOptions = KeyboardOptions(
+                        keyboardType = KeyboardType.Number
+                    ),
+                    visualTransformation = FormatoBitacora(listOf(2), ':'),
+                    singleLine = true,
+                    shape = RoundedCornerShape(12.dp),
+                    modifier = Modifier.weight(0.8f)
+                )
+            }
 
             Text(
                 "Desde esta fecha se calculan las 24 horas de descanso.",
@@ -381,17 +470,76 @@ fun BitacoraScreen(
                 )
             }
 
-            // Historial de Bitácoras
-            Text(
-                text = "Historial de Bitácoras de Inmersión (${vm.registrosBitacora.size})",
+                        Text(
+                text = "Historial de Bitácoras de Inmersión",
                 style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.Bold,
-                color = Color(0xFF1F2937),
-                modifier = Modifier.padding(top = 8.dp)
+                color = Color(0xFF1F2937)
             )
 
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                OutlinedTextField(
+                    value = busquedaBitacora,
+                    onValueChange = { busquedaBitacora = it },
+                    label = { Text("Buscar buzo") },
+                    singleLine = true,
+                    shape = RoundedCornerShape(12.dp),
+                    modifier = Modifier.weight(1.3f)
+                )
+
+                Box(modifier = Modifier.weight(1f)) {
+                    OutlinedButton(
+                        onClick = { menuFiltroAbierto = true },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(56.dp),
+                        shape = RoundedCornerShape(12.dp)
+                    ) {
+                        Text(
+                            text = filtroBitacora + " ▼",
+                            fontSize = 12.sp
+                        )
+                    }
+
+                    DropdownMenu(
+                        expanded = menuFiltroAbierto,
+                        onDismissRequest = {
+                            menuFiltroAbierto = false
+                        }
+                    ) {
+                        opcionesFiltro.forEach { opcion ->
+                            DropdownMenuItem(
+                                text = { Text(opcion) },
+                                onClick = {
+                                    filtroBitacora = opcion
+                                    menuFiltroAbierto = false
+                                }
+                            )
+                        }
+                    }
+                }
+            }
+
+            Text(
+                text = "Mostrando ${registrosFiltrados.size} de ${vm.registrosBitacora.size} registros",
+                fontSize = 12.sp,
+                color = Color(0xFF64748B)
+            )
+
+            if (registrosFiltrados.isEmpty()) {
+                Text(
+                    text = "No se encontraron bitácoras",
+                    color = Color(0xFF64748B),
+                    modifier = Modifier.padding(12.dp)
+                )
+            }
+
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                vm.registrosBitacora.forEach { bit ->
+                registrosFiltrados.forEach { bit ->
                     Card(
                         colors = CardDefaults.cardColors(
                             containerColor = if (bit.tieneAlerta) Color(0xFFFEF2F2) else Color(0xFFF9FAFB)
@@ -669,5 +817,46 @@ OutlinedButton(
                 }
             }
         }
+    }
+}
+
+
+private class FormatoBitacora(
+    private val posiciones: List<Int>,
+    private val separador: Char
+) : VisualTransformation {
+
+    override fun filter(text: AnnotatedString): TransformedText {
+        val original = text.text
+
+        val resultado = buildString {
+            original.forEachIndexed { i, c ->
+                if (i in posiciones) append(separador)
+                append(c)
+            }
+        }
+
+        val limites = (0..original.length).map { offset ->
+            offset + posiciones.count {
+                it <= offset && it < original.length
+            }
+        }
+
+        val mapa = object : OffsetMapping {
+            override fun originalToTransformed(offset: Int): Int {
+                return limites[offset.coerceIn(0, original.length)]
+            }
+
+            override fun transformedToOriginal(offset: Int): Int {
+                return limites.indexOfLast {
+                    it <= offset
+                }.coerceAtLeast(0)
+            }
+        }
+
+        return TransformedText(
+            AnnotatedString(resultado),
+            mapa
+        )
     }
 }
